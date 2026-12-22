@@ -1,0 +1,11 @@
+@font-face{font-family:Rubik;font-weight:400;font-display:swap;src:url(yazi/rubik-latin-400-normal.woff2);unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122}
+@font-face{font-family:Rubik;font-weight:400;font-display:swap;src:url(yazi/rubik-latin-ext-400-normal.woff2);unicode-range:U+0100-0130,U+0132-0151,U+0154-02BA,U+1E00-1E9F}
+@font-face{font-family:Rubik;font-weight:500;font-display:swap;src:url(yazi/rubik-latin-500-normal.woff2);unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122}
+@font-face{font-family:Rubik;font-weight:500;font-display:swap;src:url(yazi/rubik-latin-ext-500-normal.woff2);unicode-range:U+0100-0130,U+0132-0151,U+0154-02BA,U+1E00-1E9F}
+@font-face{font-family:Rubik;font-weight:700;font-display:swap;src:url(yazi/rubik-latin-700-normal.woff2);unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122}
+@font-face{font-family:Rubik;font-weight:700;font-display:swap;src:url(yazi/rubik-latin-ext-700-normal.woff2);unicode-range:U+0100-0130,U+0132-0151,U+0154-02BA,U+1E00-1E9F}
+/* Durum çubuğunun altı hep ana renkte kalır; sayfa kayınca saat ve pil okunur. */
+body::before{content:"";position:fixed;z-index:6;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--he)}
+.head{padding-top:env(safe-area-inset-top,0px)}
+#giris{position:fixed;z-index:20;inset:0;overflow:auto;background:var(--he);color:var(--on);display:grid;place-items:center;padding:32px 24px}
+#giris form{width:min(100%,380px)}#giris input{color:#0f1c3f;background:#fff;border-color:#fff}#giris .wh{background:var(--pb);color:var(--pt);min-height:48px}#giris p{font-size:17px}#giris #g-h{min-height:24px;font-weight:500}#giris :focus-visible{outline-color:var(--on)}

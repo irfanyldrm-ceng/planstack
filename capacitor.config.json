@@ -1,0 +1,9 @@
+{
+  "appId": "com.irfanyildirim.planstack",
+  "appName": "PlanStack",
+  "webDir": "www",
+  "backgroundColor": "#1f4fd8",
+  "plugins": {
+    "LocalNotifications": { "smallIcon": "ic_stat_plan", "iconColor": "#1f4fd8" }
+  }
+}
