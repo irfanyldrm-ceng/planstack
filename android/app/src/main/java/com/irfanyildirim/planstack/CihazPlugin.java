@@ -26,6 +26,14 @@ public class CihazPlugin extends Plugin {
         call.resolve(r);
     }
 
+    /** Bugün kalan işlerin sabit bildirimi: acik ve gün gün işler ({"2026-12-23": {"baslik": "...", "isler": ["..."]}}). */
+    @PluginMethod
+    public void sabit(PluginCall call) {
+        JSObject gunler = call.getObject("gunler", new JSObject());
+        SabitBildirim.kaydet(getContext().getApplicationContext(), Boolean.TRUE.equals(call.getBoolean("acik", false)), gunler.toString());
+        call.resolve();
+    }
+
     @PluginMethod
     public void ac(PluginCall call) {
         String ne = call.getString("ne", "");

@@ -35,8 +35,9 @@ Claude'daki sayfanın en altında **Yedeği kopyala**, yeni uygulamanın en alt�
 
 ## Bildirimler
 
-- Sabah özeti (08:30) ve akşam kalan işler (21:00); saatler uygulamanın altından değişir
+- Sabah özeti (08:30) ve akşam kalan işler (21:00); saatler Ayarlar'dan değişir
 - Teslime 3 gün, 1 gün ve son gün; sınava 7, 3, 1 gün ve sınav günü
+- İsteğe bağlı sabit bildirim: bugün kalan işler panelde durur, silinirse geri gelir (Ayarlar'dan açılır)
 - Saat verdiğin çalışmalardan 10 dakika, saatli teslimlerden 2 saat önce
 
 Uygulama her açıldığında sonraki 30 günün bildirimleri yeniden kurulur. Siteden yaptığın değişikliğin bildirime yansıması için telefonda uygulamayı bir kez açman gerekir.

@@ -4,7 +4,7 @@ const CAP = window.capacitorExports, TEL = !!CAP?.Capacitor.isNativePlatform();
 const LN = window.capacitorLocalNotifications?.LocalNotifications, CIHAZ = TEL && CAP.registerPlugin('Cihaz'), DENEME = 9998, UYG = window.capacitorApp?.App;
 
 /* ---- Bildirim ayarları (her telefonda ayrı) ---- */
-let bl = { acik: true, sabah: '08:30', aksam: '21:00', once: 10 };
+let bl = { acik: true, sabah: '08:30', aksam: '21:00', once: 10, sabit: false };
 try { bl = { ...bl, ...JSON.parse(localStorage.getItem('plan-bildirim')) }; } catch {}
 const blYaz = () => { try { localStorage.setItem('plan-bildirim', JSON.stringify(bl)); } catch {} };
 
@@ -35,13 +35,25 @@ const bildirimPlani = (simdi = new Date()) => {
   return r.sort((a, b) => a.at - b.at).slice(0, 200);
 };
 
-let kuruluyor = Promise.resolve(), sonImza = '', kurZaman = 0;
+/* Sabit bildirimin gün gün listesi: o gün yapılmamış çalışmalar ve o gün teslim edilecekler. */
+const sabitListe = () => {
+  const g = {};
+  for (let i = 0; i < 30; i++) {
+    const d = add(today(), i), w = work(d).filter((o) => !o.done && o.t.due !== d), s = dues(d).filter((t) => !t.done), n = w.length + s.length;
+    if (n) g[d] = { baslik: `Bugün ${n} iş kaldı`, isler: [...s.map((t) => (t.type === 'Sınav' ? 'Sınav: ' : 'Son gün: ') + t.title + (t.dueTime ? ', ' + t.dueTime : '')), ...w.map((o) => (o.from ? o.from + ' ' : '') + o.t.title)] };
+  }
+  return g;
+};
+
+let kuruluyor = Promise.resolve(), sonImza = '', sonSabit = '', kurZaman = 0;
 const kur = () => {
   clearTimeout(kurZaman);
   if (!TEL || !ready) return kuruluyor;
   return kuruluyor = kuruluyor.then(async () => {
-    const izin = bl.acik && (await LN.checkPermissions()).display === 'granted';
-    const plan = izin ? bildirimPlani() : [], imza = JSON.stringify(plan);
+    const izin = (await LN.checkPermissions()).display === 'granted';
+    const sabit = { acik: bl.sabit && izin, gunler: bl.sabit && izin ? sabitListe() : {} }, si = JSON.stringify(sabit);
+    if (si !== sonSabit) { await CIHAZ.sabit(sabit); sonSabit = si; }
+    const plan = bl.acik && izin ? bildirimPlani() : [], imza = JSON.stringify(plan);
     if (imza === sonImza) return;
     const eski = (await LN.getPending()).notifications.filter((n) => n.id < DENEME); // deneme bildirimi iptal edilmesin
     if (eski.length) await LN.cancel({ notifications: eski.map((n) => ({ id: n.id })) });
@@ -52,46 +64,47 @@ const kur = () => {
     sonImza = imza;
   }).catch((e) => console.warn('Bildirimler kurulamadı', e));
 };
-const degisti = () => { if (!TEL) return; clearTimeout(kurZaman); kurZaman = setTimeout(kur, 1200); };
+const degisti = () => { if (!TEL) return; clearTimeout(kurZaman); kurZaman = setTimeout(kur, 700); };
 
-/* ---- Sayfanın altındaki bölüm ---- */
+/* ---- Ayarlar sayfasındaki hesap ve bildirim bölümleri ---- */
+const bolum = (id, once) => {
+  let e = $(id);
+  if (!e) { e = document.createElement('section'); e.id = id; $(once).before(e); }
+  return e;
+};
+const dugme = (id, acik, ad, aciklama) => `<button class="sws" id="${id}" role="switch" aria-checked="${acik}"><span>${ad}<small>${aciklama}</small></span><i aria-hidden="true"></i></button>`;
+
 const altBolum = async () => {
-  if (PLAN.girilebilir() && !$('gir')) {
-    const b = document.createElement('button');
-    b.id = 'gir'; b.className = 'pri'; b.textContent = 'Google ile giriş yap'; b.onclick = () => PLAN.girisYap();
-    $('yedek').querySelector('.row').prepend(b);
-  }
-  if (PLAN.hesap() && !$('cikis')) {
-    const p = document.createElement('p');
-    p.className = 'sm mut'; p.textContent = PLAN.hesap();
-    $('yedek').querySelector('h3').after(p);
-    const b = document.createElement('button');
-    b.id = 'cikis'; b.textContent = 'Çıkış yap';
-    b.onclick = async () => { if (!(await PLAN.cikis())) toast('Önce internete bağlan, gönderilmemiş değişiklik var.'); };
-    $('yedek').querySelector('.row').append(b);
+  if (PLAN.hesap() || PLAN.girilebilir()) {
+    const h = bolum('hesap', $('bildirim') ? 'bildirim' : 'tema');
+    h.innerHTML = PLAN.hesap()
+      ? `<h2>Hesap</h2><p class="mut" style="overflow-wrap:anywhere">${esc(PLAN.hesap())}</p><div class="row"><button id="cikis">Çıkış yap</button></div>`
+      : '<h2>Hesap</h2><p class="mut">Giriş yaparsan planın telefonunda ve sitede aynı olur.</p><div class="row"><button class="pri" id="gir">Google ile giriş yap</button></div>';
+    if ($('gir')) $('gir').onclick = () => PLAN.girisYap();
+    else $('cikis').onclick = async () => { if (!(await PLAN.cikis())) toast('Önce internete bağlan, gönderilmemiş değişiklik var.'); };
   }
   if (!TEL) return;
-  let e = $('bildirim');
-  if (!e) { e = document.createElement('section'); e.id = 'bildirim'; e.className = 'wrap ek'; $('tema').before(e); }
-  const izin = (await LN.checkPermissions()).display === 'granted', acik = bl.acik && izin;
+  const izin = (await LN.checkPermissions()).display === 'granted', acik = bl.acik && izin, sabit = bl.sabit && izin;
   const { marka, pilSerbest } = await CIHAZ.bilgi().catch(() => ({ marka: '', pilSerbest: true }));
-  const sira = acik ? bildirimPlani()[0] : null;
-  e.innerHTML = `<h3>Bildirimler</h3><div class="row"><button id="b-ac" aria-pressed="${acik}" class="${acik ? 'pri' : ''}">${acik ? 'Açık' : 'Kapalı, aç'}</button>${acik ? '<button id="b-dene">Deneme gönder</button>' : ''}</div>
-    ${acik ? `<p class="sm" style="margin-top:12px">${sira ? `Sıradaki: <b>${kis(iso(sira.at))} ${String(sira.at.getHours()).padStart(2, '0')}:${String(sira.at.getMinutes()).padStart(2, '0')}</b>, ${esc(sira.title)}` : 'Önünde kurulu bildirim yok. İşlerine gün ya da son tarih ekle.'}</p>
-    ${pilSerbest ? '' : '<div class="row" style="margin-top:12px"><span class="red">Pil tasarrufu bildirimleri durdurabilir.</span><button id="b-pil">Kısıtlamayı kaldır</button></div>'}
-    ${/xiaomi|redmi|poco/.test(marka) ? '<div class="row" style="margin-top:12px"><span class="sm">Uygulama kapalıyken de gelsin diye PlanStack için otomatik başlatmayı aç.</span><button id="b-oto">Ayarı aç</button></div>' : ''}
-    <div class="f2" style="margin-top:14px;max-width:420px"><label>Sabah özeti<input type="time" id="b-sabah" value="${bl.sabah}"></label><label>Akşam hatırlatması<input type="time" id="b-aksam" value="${bl.aksam}"></label></div>` : ''}`;
-  $('b-ac').onclick = async () => {
-    if (acik) bl.acik = false;
-    else {
-      bl.acik = true;
-      if ((await LN.requestPermissions()).display !== 'granted') { toast('Açılan ayardan PlanStack bildirimlerine izin ver.'); CIHAZ.ac({ ne: 'bildirim' }); }
-    }
-    blYaz(); await kur(); altBolum();
+  const sira = acik ? bildirimPlani()[0] : null, e = bolum('bildirim', 'tema');
+  e.innerHTML = `<h2>Bildirimler</h2>
+    ${dugme('b-sabit', sabit, 'Günlük işler sabit dursun', 'Bugün kalan işlerin bildirim panelinde durur, silsen de geri gelir. Hepsi bitince kaybolur.')}
+    ${dugme('b-ac', acik, 'Hatırlatmalar', 'Sabah özeti, akşam kalanlar, teslim ve sınav uyarıları.')}
+    ${acik ? `<p class="sm">${sira ? `Sıradaki: <b>${kis(iso(sira.at))} ${String(sira.at.getHours()).padStart(2, '0')}:${String(sira.at.getMinutes()).padStart(2, '0')}</b>, ${esc(sira.title)}` : 'Önünde kurulu hatırlatma yok. İşlerine gün ya da son tarih ekle.'}</p>
+    <div class="f2" style="margin-top:14px;max-width:420px"><label>Sabah özeti<input type="time" id="b-sabah" value="${bl.sabah}"></label><label>Akşam hatırlatması<input type="time" id="b-aksam" value="${bl.aksam}"></label></div>` : ''}
+    ${acik || sabit ? `${pilSerbest ? '' : '<div class="row"><span class="red">Pil tasarrufu bildirimleri durdurabilir.</span><button id="b-pil">Kısıtlamayı kaldır</button></div>'}
+    ${/xiaomi|redmi|poco/.test(marka) ? '<div class="row"><span class="sm">Uygulama kapalıyken de çalışsın diye PlanStack için otomatik başlatmayı aç.</span><button id="b-oto">Ayarı aç</button></div>' : ''}` : ''}
+    ${acik ? '<div class="row"><button id="b-dene">Deneme gönder</button></div>' : ''}`;
+  const cevir = (k, simdi) => async () => {
+    bl[k] = !simdi;
+    if (bl[k] && (await LN.requestPermissions()).display !== 'granted') { toast('Açılan ayardan PlanStack bildirimlerine izin ver.'); CIHAZ.ac({ ne: 'bildirim' }); }
+    blYaz(); await kur(); await altBolum(); $('b-' + (k === 'acik' ? 'ac' : k))?.focus({ preventScroll: true });
   };
-  if (!acik) return;
+  $('b-sabit').onclick = cevir('sabit', sabit);
+  $('b-ac').onclick = cevir('acik', acik);
   if ($('b-pil')) $('b-pil').onclick = () => CIHAZ.ac({ ne: 'pil' });
   if ($('b-oto')) $('b-oto').onclick = () => CIHAZ.ac({ ne: 'otomatik' });
+  if (!acik) return;
   /* Biri hemen, biri zamanlanmış: ilki gelip ikincisi gelmezse telefon arka planda engelliyor demektir. */
   $('b-dene').onclick = async () => {
     try {
@@ -135,6 +148,6 @@ if (TEL) {
     if (ui.v !== 'bugun') { ui.v = 'bugun'; render(); scrollTo(0, 0); return; }
     UYG.minimizeApp();
   });
-  UYG.addListener('appStateChange', ({ isActive }) => { if (isActive) { sonImza = ''; altBolum(); } if (ready) kur(); });
+  UYG.addListener('appStateChange', ({ isActive }) => { if (isActive) { sonImza = sonSabit = ''; altBolum(); } if (ready) kur(); });
   LN.addListener('localNotificationActionPerformed', () => { ui.v = 'bugun'; render(); scrollTo(0, 0); });
 }
