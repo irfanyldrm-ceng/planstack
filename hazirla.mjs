@@ -19,7 +19,7 @@ degistir("</style>\n<header class=\"head\"", oku('src/ek.css') + "</style>\n<hea
 degistir('/*UYGULAMA*/', oku('src/uygulama.js'));
 degistir("$(f)?.focus({preventScroll:true});stat()};", "$(f)?.focus({preventScroll:true});stat();veriDegisti()};");
 const i = s.lastIndexOf('<script>');
-s = s.slice(0, i) + ['capacitor', 'bildirim', 'telefon', 'supabase', 'ayar', 'bulut'].map((x) => `<script src="${x}.js"></script>`).join('\n') + '\n' + s.slice(i);
+s = s.slice(0, i) + ['capacitor', 'bildirim', 'telefon', 'tarayici', 'supabase', 'ayar', 'bulut'].map((x) => `<script src="${x}.js"></script>`).join('\n') + '\n' + s.slice(i);
 
 rmSync('www', { recursive: true, force: true });
 mkdirSync('www/yazi', { recursive: true });
@@ -29,6 +29,7 @@ for (const [a, b] of [
   [nm + '@capacitor/core/dist/capacitor.js', 'capacitor.js'],
   [nm + '@capacitor/local-notifications/dist/plugin.js', 'bildirim.js'],
   [nm + '@capacitor/app/dist/plugin.js', 'telefon.js'],
+  [nm + '@capacitor/browser/dist/plugin.js', 'tarayici.js'],
   [nm + '@supabase/supabase-js/dist/umd/supabase.js', 'supabase.js'],
   ['src/ayar.js', 'ayar.js'], ['src/bulut.js', 'bulut.js'],
   ['src/manifest.webmanifest', 'manifest.webmanifest'], ['src/ikon-192.png', 'ikon-192.png'], ['src/ikon-512.png', 'ikon-512.png'],

@@ -2,7 +2,7 @@
    Değişiklik önce telefona yazılır, sonra buluta gider; internet yokken yapılanlar bağlantı gelince gönderilir. */
 window.PLAN = (() => {
   const { url, anahtar } = window.AYAR || {};
-  let haber = () => {}, son = '', db = null, uid = '', onbellek = new Map(), bekleyen = new Map(), dinleyen = null;
+  let haber = () => {}, son = '', db = null, uid = '', eposta = '', onbellek = new Map(), bekleyen = new Map(), dinleyen = null;
   let gonderiyor = false, surum = 0;
 
   const oku = (k) => { try { return new Map(JSON.parse(localStorage.getItem(k)) || []); } catch { return new Map(); } };
@@ -73,34 +73,81 @@ window.PLAN = (() => {
     if (!bekleyen.size) localStorage.removeItem('plan-v1');
   }
 
-  const girisEkrani = () => new Promise((tamam) => {
+  /* ---- Google ile giriş ----
+     Google, uygulama içindeki pencereden girişe izin vermez. Telefonda tarayıcı açılır, dönüş DONUS adresiyle uygulamaya gelir. */
+  const DONUS = 'com.irfanyildirim.planstack://giris';
+  const TEL = !!window.capacitorExports?.Capacitor.isNativePlatform();
+  const App = window.capacitorApp?.App, Tarayici = window.capacitorBrowser?.Browser;
+  const HATA = 'Giriş tamamlanamadı. Yeniden dene.';
+
+  const googleAc = async () => {
+    const { data, error } = await db.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: TEL ? DONUS : location.origin + location.pathname, skipBrowserRedirect: TEL, queryParams: { prompt: 'select_account' } },
+    });
+    if (error) throw error;
+    if (TEL) await Tarayici.open({ url: data.url });
+  };
+
+  /* Dönüş adresindeki tek kullanımlık kodu oturuma çevirir. */
+  const donusuIsle = async (adres) => {
+    if (!adres?.startsWith(DONUS)) return null;
+    const kod = new URL(adres).searchParams.get('code');
+    Tarayici.close().catch(() => {});
+    if (!kod) throw new Error('kod yok');
+    const { data, error } = await db.auth.exchangeCodeForSession(kod);
+    if (error) throw error;
+    return data.session;
+  };
+
+  const izinliMi = async () => { const { data, error } = await db.rpc('izinli'); if (error) throw error; return data; };
+
+  const girisEkrani = (ilkHata) => new Promise((tamam) => {
     const e = document.createElement('div');
     e.id = 'giris';
-    e.innerHTML = `<form><h1 class="m">PlanStack</h1><p>Hesabınla gir, planın her cihazında aynı olsun.</p>
-      <label>E-posta<input id="g-e" type="email" autocomplete="username" required></label>
-      <label>Şifre<input id="g-s" type="password" autocomplete="current-password" required></label>
-      <p id="g-h" role="alert"></p><button class="wh">Giriş yap</button></form>`;
+    e.innerHTML = `<form><h1 class="m">PlanStack</h1><p>Google hesabınla gir, planın telefonunda ve bilgisayarında aynı olsun.</p>
+      <button class="wh" id="g-g">Google ile giriş yap</button>
+      <button type="button" class="gh" id="g-y">Şimdilik hesapsız kullan</button><p id="g-h" role="alert"></p></form>`;
     document.body.append(e);
-    e.querySelector('form').addEventListener('submit', async (o) => {
-      o.preventDefault();
-      o.stopPropagation();
-      const b = e.querySelector('button'), h = e.querySelector('#g-h');
-      b.disabled = true; h.textContent = '';
-      let c;
-      try { c = await db.auth.signInWithPassword({ email: e.querySelector('#g-e').value.trim(), password: e.querySelector('#g-s').value }); }
-      catch (x) { c = { error: x }; }
-      b.disabled = false;
-      if (c.error) { h.textContent = c.error.status === 400 ? 'E-posta ya da şifre yanlış.' : 'Bağlanılamadı. İnternetini kontrol edip yeniden dene.'; return; }
-      e.remove();
-      tamam(c.data.session);
+    const h = e.querySelector('#g-h'), b = e.querySelector('#g-g');
+    h.textContent = ilkHata || '';
+    let dinleyici;
+    const bitir = (o) => { dinleyici?.then((d) => d.remove()); e.remove(); tamam(o); };
+    if (TEL) dinleyici = App.addListener('appUrlOpen', async ({ url: u }) => {
+      try { const o = await donusuIsle(u); if (o) bitir(o); } catch { h.textContent = HATA; }
     });
+    e.querySelector('form').addEventListener('submit', async (o) => {
+      o.preventDefault(); o.stopPropagation();
+      b.disabled = true; h.textContent = '';
+      try { await googleAc(); } catch { h.textContent = 'Bağlanılamadı. İnternetini kontrol edip yeniden dene.'; }
+      b.disabled = false;
+    });
+    e.querySelector('#g-y').onclick = () => { localStorage.setItem('plan-hesapsiz', '1'); bitir(null); };
   });
 
+  async function oturumAc() {
+    let hata = '', o = (await db.auth.getSession()).data.session;
+    const q = new URLSearchParams(location.search);
+    if (q.has('error') || q.has('code')) { if (!o) hata = HATA; history.replaceState(null, '', location.pathname + location.hash); }
+    if (!o && TEL) try { o = await donusuIsle((await App.getLaunchUrl())?.url); } catch { /* eski dönüş adresi */ }
+    if (!o && !hata && localStorage.getItem('plan-hesapsiz')) return null;
+    for (;;) {
+      if (!o) o = await girisEkrani(hata);
+      if (!o) return null;
+      try {
+        if (await izinliMi() === false) { await db.auth.signOut({ scope: 'local' }); hata = o.user.email + ' davetli değil. Başka hesapla dene.'; o = null; continue; }
+      } catch { /* çevrimdışı: kaydedilmiş oturumla devam */ }
+      return o;
+    }
+  }
+
   return {
-    durum: () => !db ? 'Veriler yalnızca bu cihazda duruyor.'
+    durum: () => !uid ? 'Veriler yalnızca bu cihazda duruyor.'
       : bekleyen.size ? (navigator.onLine && son !== 'hata' ? 'Kaydediliyor…' : 'Telefona kaydedildi, internet gelince gönderilecek.')
       : 'Kaydedildi. Telefonda ve sitede aynı.',
-    hesap: () => !!db,
+    hesap: () => eposta,
+    girilebilir: () => !!db && !uid,
+    girisYap() { localStorage.removeItem('plan-hesapsiz'); location.reload(); },
     async cikis() {
       await gonder();
       if (bekleyen.size) return false; // gönderilmemiş değişiklik varken çıkılırsa kaybolur
@@ -113,9 +160,12 @@ window.PLAN = (() => {
     async ac(h) {
       haber = h;
       if (!url || !anahtar) return null;
-      db = window.supabase.createClient(url, anahtar);
-      const oturum = (await db.auth.getSession()).data.session || await girisEkrani();
+      db = window.supabase.createClient(url, anahtar, { auth: { flowType: 'pkce' } });
+      const oturum = await oturumAc();
+      if (!oturum) return null;
       uid = oturum.user.id;
+      eposta = oturum.user.email || 'Hesap';
+      localStorage.removeItem('plan-hesapsiz');
       onbellek = oku('plan-bulut-' + uid);
       bekleyen = oku('plan-bekleyen-' + uid);
       return {

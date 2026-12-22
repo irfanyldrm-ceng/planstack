@@ -56,7 +56,15 @@ const degisti = () => { if (!TEL) return; clearTimeout(kurZaman); kurZaman = set
 
 /* ---- Sayfanın altındaki bölüm ---- */
 const altBolum = async () => {
+  if (PLAN.girilebilir() && !$('gir')) {
+    const b = document.createElement('button');
+    b.id = 'gir'; b.className = 'pri'; b.textContent = 'Google ile giriş yap'; b.onclick = () => PLAN.girisYap();
+    $('yedek').querySelector('.row').prepend(b);
+  }
   if (PLAN.hesap() && !$('cikis')) {
+    const p = document.createElement('p');
+    p.className = 'sm mut'; p.textContent = PLAN.hesap();
+    $('yedek').querySelector('h3').after(p);
     const b = document.createElement('button');
     b.id = 'cikis'; b.textContent = 'Çıkış yap';
     b.onclick = async () => { if (!(await PLAN.cikis())) toast('Önce internete bağlan, gönderilmemiş değişiklik var.'); };

@@ -17,17 +17,15 @@ Site adresin: `https://KULLANICI.github.io/planstack/`
 
 Bu haliyle uygulama ve bildirimler çalışır, veriler yalnızca o cihazda durur.
 
-## 2. Telefon ve siteyi eşitle (yaklaşık 10 dakika)
+## 2. Google ile giriş ve eşitleme
 
-1. supabase.com'da ücretsiz bir proje aç.
-2. **SQL Editor**'e `supabase.sql` dosyasının içini yapıştır, çalıştır.
-3. **Authentication > Users > Add user > Create new user**: e-posta ve şifreni yaz, **Auto Confirm User** açık olsun.
-   Arkadaşların da kullanacaksa onları da buradan ekle. Herkes yalnızca kendi planını görür.
-4. **Authentication > Sign In / Providers** kısmında **Allow new users to sign up** seçeneğini kapat. Böylece senden başka kimse hesap açamaz.
-5. **Settings > API Keys** kısmından *publishable* anahtarı, **Connect** penceresinden proje adresini (`https://....supabase.co`) al.
-6. GitHub'da `src/ayar.js` dosyasını aç, kalem simgesine bas, ikisini yaz, **Commit changes**.
+1. Supabase'de ücretsiz proje aç, **SQL Editor**'de `supabase.sql` dosyasını çalıştır.
+2. Google Cloud'da **Web application** türünde bir OAuth istemcisi oluştur. **Authorized redirect URIs**: `https://PROJE.supabase.co/auth/v1/callback`
+3. Supabase > **Authentication > Sign In / Providers > Google**: istemci kimliği ve gizli anahtarı buraya gir. Gizli anahtar yalnızca Supabase'de durur.
+4. Supabase > **Authentication > URL Configuration**: Site URL site adresin; Redirect URLs listesine site adresin ve `com.irfanyildirim.planstack://giris`
+5. `src/ayar.js` içine proje adresini ve *publishable* anahtarı yaz.
 
-7. Yeni APK'yı eskisinin üstüne kur. İlk girişte telefondaki kayıtların buluta kendiliğinden taşınır.
+Kimler girebilir: `davetliler` tablosu boşken Google hesabı olan herkes girebilir, herkes yalnızca kendi planını görür. Tabloya bir e-posta eklediğin anda yalnızca listedekiler girebilir; kendi e-postanı da eklemeyi unutma.
 
 `sb_secret_` ile başlayan anahtarı hiçbir dosyaya yazma. Yazarsan derleme zaten durur.
 
