@@ -1,7 +1,7 @@
 /* Yalnızca kendi site ve Android sürümünde çalışan ekler: bildirimler, geri tuşu, durum çubuğu, çıkış.
    Bu dosya hazirla.mjs ile index.html içindeki UYGULAMA işaretinin yerine konur; oradaki work, tasks, put gibi işlevleri kullanır. */
 const CAP = window.capacitorExports, TEL = !!CAP?.Capacitor.isNativePlatform();
-const LN = window.capacitorLocalNotifications?.LocalNotifications, UYG = window.capacitorApp?.App;
+const LN = window.capacitorLocalNotifications?.LocalNotifications, CIHAZ = TEL && CAP.registerPlugin('Cihaz'), DENEME = 9998, UYG = window.capacitorApp?.App;
 
 /* ---- Bildirim ayarları (her telefonda ayrı) ---- */
 let bl = { acik: true, sabah: '08:30', aksam: '21:00', once: 10 };
@@ -43,7 +43,7 @@ const kur = () => {
     const izin = bl.acik && (await LN.checkPermissions()).display === 'granted';
     const plan = izin ? bildirimPlani() : [], imza = JSON.stringify(plan);
     if (imza === sonImza) return;
-    const eski = (await LN.getPending()).notifications;
+    const eski = (await LN.getPending()).notifications.filter((n) => n.id < DENEME); // deneme bildirimi iptal edilmesin
     if (eski.length) await LN.cancel({ notifications: eski.map((n) => ({ id: n.id })) });
     if (plan.length) await LN.schedule({ notifications: plan.map((n, i) => ({
       id: i + 1, title: n.title, body: n.body, largeBody: n.body, channelId: 'plan',
@@ -74,20 +74,35 @@ const altBolum = async () => {
   let e = $('bildirim');
   if (!e) { e = document.createElement('section'); e.id = 'bildirim'; e.className = 'wrap ek'; $('tema').before(e); }
   const izin = (await LN.checkPermissions()).display === 'granted', acik = bl.acik && izin;
+  const { marka, pilSerbest } = await CIHAZ.bilgi().catch(() => ({ marka: '', pilSerbest: true }));
+  const sira = acik ? bildirimPlani()[0] : null;
   e.innerHTML = `<h3>Bildirimler</h3><div class="row"><button id="b-ac" aria-pressed="${acik}" class="${acik ? 'pri' : ''}">${acik ? 'Açık' : 'Kapalı, aç'}</button>${acik ? '<button id="b-dene">Deneme gönder</button>' : ''}</div>
-    ${acik ? `<div class="f2" style="margin-top:14px;max-width:420px"><label>Sabah özeti<input type="time" id="b-sabah" value="${bl.sabah}"></label><label>Akşam hatırlatması<input type="time" id="b-aksam" value="${bl.aksam}"></label></div>
-    <p class="sm mut" style="margin-top:12px;max-width:60ch">Bildirim gecikirse telefonun Ayarlar bölümünde PlanStack için otomatik başlatmayı aç, pil kısıtlamasını kaldır.</p>` : ''}`;
+    ${acik ? `<p class="sm" style="margin-top:12px">${sira ? `Sıradaki: <b>${kis(iso(sira.at))} ${String(sira.at.getHours()).padStart(2, '0')}:${String(sira.at.getMinutes()).padStart(2, '0')}</b>, ${esc(sira.title)}` : 'Önünde kurulu bildirim yok. İşlerine gün ya da son tarih ekle.'}</p>
+    ${pilSerbest ? '' : '<div class="row" style="margin-top:12px"><span class="red">Pil tasarrufu bildirimleri durdurabilir.</span><button id="b-pil">Kısıtlamayı kaldır</button></div>'}
+    ${/xiaomi|redmi|poco/.test(marka) ? '<div class="row" style="margin-top:12px"><span class="sm">Uygulama kapalıyken de gelsin diye PlanStack için otomatik başlatmayı aç.</span><button id="b-oto">Ayarı aç</button></div>' : ''}
+    <div class="f2" style="margin-top:14px;max-width:420px"><label>Sabah özeti<input type="time" id="b-sabah" value="${bl.sabah}"></label><label>Akşam hatırlatması<input type="time" id="b-aksam" value="${bl.aksam}"></label></div>` : ''}`;
   $('b-ac').onclick = async () => {
     if (acik) bl.acik = false;
-    else { bl.acik = true; if ((await LN.requestPermissions()).display !== 'granted') toast('İzin verilmedi. Telefonun ayarlarından PlanStack bildirimlerini aç.'); }
+    else {
+      bl.acik = true;
+      if ((await LN.requestPermissions()).display !== 'granted') { toast('Açılan ayardan PlanStack bildirimlerine izin ver.'); CIHAZ.ac({ ne: 'bildirim' }); }
+    }
     blYaz(); await kur(); altBolum();
   };
   if (!acik) return;
+  if ($('b-pil')) $('b-pil').onclick = () => CIHAZ.ac({ ne: 'pil' });
+  if ($('b-oto')) $('b-oto').onclick = () => CIHAZ.ac({ ne: 'otomatik' });
+  /* Biri hemen, biri zamanlanmış: ilki gelip ikincisi gelmezse telefon arka planda engelliyor demektir. */
   $('b-dene').onclick = async () => {
-    await LN.schedule({ notifications: [{ id: 9999, title: 'PlanStack çalışıyor', body: 'Bildirimler böyle gelecek.', channelId: 'plan', schedule: { at: new Date(Date.now() + 10000), allowWhileIdle: true } }] });
-    toast('10 saniye sonra gelecek. Uygulamadan çıkıp bekleyebilirsin.');
+    try {
+      await LN.schedule({ notifications: [
+        { id: DENEME, title: '1. deneme: bildirim izni tamam', body: 'Şimdi uygulamadan çık, 15 saniye sonra ikincisi gelecek.', channelId: 'plan' },
+        { id: DENEME + 1, title: '2. deneme: hatırlatmalar çalışıyor', body: 'Bildirimler böyle gelecek.', channelId: 'plan', schedule: { at: new Date(Date.now() + 15000), allowWhileIdle: true } },
+      ] });
+      toast('Biri hemen, biri 15 saniye sonra gelecek.');
+    } catch (x) { toast('Gönderilemedi: ' + (x?.message || x)); }
   };
-  for (const k of ['sabah', 'aksam']) $('b-' + k).onchange = (o) => { if (o.target.value) { bl[k] = o.target.value; blYaz(); kur(); } };
+  for (const k of ['sabah', 'aksam']) $('b-' + k).onchange = async (o) => { if (o.target.value) { bl[k] = o.target.value; blYaz(); await kur(); altBolum(); } };
 };
 
 /* ---- Telefon davranışları ---- */
