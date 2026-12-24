@@ -45,11 +45,29 @@ const sabitListe = () => {
   return g;
 };
 
-let kuruluyor = Promise.resolve(), sonImza = '', sonSabit = '', kurZaman = 0;
+/* Ana ekran widget'ının verisi: önümüzdeki 30 günün kalan işleri, sınavlar ve seçili temanın renkleri. */
+const widgetVeri = () => {
+  const gunler = {}, r = getComputedStyle(document.documentElement), k = (x) => r.getPropertyValue(x).trim().replace(/^#(.)(.)(.)$/, '#$1$1$2$2$3$3');
+  const son = add(today(), 29), ders = (t) => top(t)?.name || '';
+  for (let i = 0; i < 30; i++) {
+    const d = add(today(), i), w = work(d).filter((o) => o.t.due !== d), s = dues(d);
+    const isler = [
+      ...s.filter((t) => !t.done).map((t) => ({ saat: t.dueTime || '', ad: (t.type === 'Sınav' ? 'Sınav: ' : 'Son gün: ') + t.title, ders: ders(t) })),
+      ...w.filter((o) => !o.done).map((o) => ({ saat: o.from || '', ad: o.t.title, ders: ders(o.t) })),
+    ];
+    if (w.length + s.length) gunler[d] = { isler, biten: w.length + s.length - isler.length };
+  }
+  const sinavlari = sinavlar().filter((t) => !t.done && t.due >= today()).map((t) => ({ gun: t.due, saat: t.dueTime || '', ad: ders(t) ? ders(t) + ': ' + t.title : t.title }));
+  return { son, zemin: k('--he'), yazi: k('--on'), kutu: k('--r1'), gunler, sinavlar: sinavlari };
+};
+
+let kuruluyor = Promise.resolve(), sonImza = '', sonSabit = '', sonWidget = '', kurZaman = 0;
 const kur = () => {
   clearTimeout(kurZaman);
   if (!TEL || !ready) return kuruluyor;
   return kuruluyor = kuruluyor.then(async () => {
+    const w = widgetVeri(), wi = JSON.stringify(w);
+    if (wi !== sonWidget) { await CIHAZ.widget(w); sonWidget = wi; }
     const izin = (await LN.checkPermissions()).display === 'granted';
     const sabit = { acik: bl.sabit && izin, gunler: bl.sabit && izin ? sabitListe() : {} }, si = JSON.stringify(sabit);
     if (si !== sonSabit) { await CIHAZ.sabit(sabit); sonSabit = si; }
@@ -64,6 +82,16 @@ const kur = () => {
     sonImza = imza;
   }).catch((e) => console.warn('Bildirimler kurulamadı', e));
 };
+/* Çıkış yapılınca plan telefonun ana ekranında ve bildirimlerde kalmasın. */
+window.telefonTemizle = async () => {
+  if (!TEL) return;
+  clearTimeout(kurZaman);
+  await kuruluyor;
+  await CIHAZ.widget({});
+  await CIHAZ.sabit({ acik: false, gunler: {} });
+  const n = (await LN.getPending()).notifications;
+  if (n.length) await LN.cancel({ notifications: n.map((x) => ({ id: x.id })) });
+};
 const degisti = () => { if (!TEL) return; clearTimeout(kurZaman); kurZaman = setTimeout(kur, 700); };
 
 /* ---- Ayarlar sayfasındaki hesap ve bildirim bölümleri ---- */
@@ -73,6 +101,13 @@ const bolum = (id, once) => {
   return e;
 };
 const dugme = (id, acik, ad, aciklama) => `<button class="sws" id="${id}" role="switch" aria-checked="${acik}"><span>${ad}<small>${aciklama}</small></span><i aria-hidden="true"></i></button>`;
+
+const widgetBolumu = (ekli) => {
+  bolum('widget', $('bildirim') ? 'bildirim' : 'tema').innerHTML = `<h2>Ana ekran widget'ı</h2>
+    <p class="mut">${ekli ? 'Widget ana ekranında. Boyunu uzatırsan daha çok iş sığar.' : 'Bugün kalan işlerin ve en yakın sınavın telefonunun ana ekranında durur.'}</p>
+    ${ekli ? '' : '<div class="row"><button class="pri" id="w-ekle">Ana ekrana ekle</button></div><p class="sm mut" style="margin-top:10px">Pencere açılmazsa ana ekranda boş bir yere basılı tut, Widget\'lar bölümünden PlanStack\'i seç.</p>'}`;
+  if ($('w-ekle')) $('w-ekle').onclick = async () => { if (!(await CIHAZ.widgetEkle()).oldu) toast('Ana ekranda boş yere basılı tut, Widget\'lar bölümünden PlanStack\'i seç.'); };
+};
 
 const altBolum = async () => {
   if (PLAN.hesap() || PLAN.girilebilir()) {
@@ -85,7 +120,8 @@ const altBolum = async () => {
   }
   if (!TEL) return;
   const izin = (await LN.checkPermissions()).display === 'granted', acik = bl.acik && izin, sabit = bl.sabit && izin;
-  const { marka, pilSerbest } = await CIHAZ.bilgi().catch(() => ({ marka: '', pilSerbest: true }));
+  const { marka, pilSerbest, widget } = await CIHAZ.bilgi().catch(() => ({ marka: '', pilSerbest: true }));
+  widgetBolumu(widget);
   const sira = acik ? bildirimPlani()[0] : null, e = bolum('bildirim', 'tema');
   e.innerHTML = `<h2>Bildirimler</h2>
     ${dugme('b-sabit', sabit, 'Günlük işler sabit dursun', 'Bugün kalan işlerin bildirim panelinde durur, silsen de geri gelir. Hepsi bitince kaybolur.')}
@@ -119,15 +155,15 @@ const altBolum = async () => {
 };
 
 /* ---- Telefon davranışları ---- */
+let basladi = false;
 const cubuk = () => {
   if (!TEL) return;
   const koyuYazi = ['gunes', 'pembe', 'lavanta', 'gece'].includes(document.documentElement.dataset.t), gece = document.documentElement.dataset.t === 'gece';
   CAP.SystemBars.setStyle({ style: koyuYazi ? 'LIGHT' : 'DARK', bar: 'StatusBar' }).catch(() => {});
   CAP.SystemBars.setStyle({ style: gece ? 'DARK' : 'LIGHT', bar: 'NavigationBar' }).catch(() => {});
 };
-new MutationObserver(cubuk).observe(document.documentElement, { attributes: true, attributeFilter: ['data-t'] });
+new MutationObserver(() => { cubuk(); if (basladi) degisti(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-t'] });
 
-let basladi = false;
 const veriDegisti = async () => {
   if (!basladi) {
     basladi = true;
@@ -148,6 +184,6 @@ if (TEL) {
     if (ui.v !== 'bugun') { ui.v = 'bugun'; render(); scrollTo(0, 0); return; }
     UYG.minimizeApp();
   });
-  UYG.addListener('appStateChange', ({ isActive }) => { if (isActive) { sonImza = sonSabit = ''; altBolum(); } if (ready) kur(); });
+  UYG.addListener('appStateChange', ({ isActive }) => { if (isActive) { sonImza = sonSabit = sonWidget = ''; altBolum(); } if (ready) kur(); });
   LN.addListener('localNotificationActionPerformed', () => { ui.v = 'bugun'; render(); scrollTo(0, 0); });
 }

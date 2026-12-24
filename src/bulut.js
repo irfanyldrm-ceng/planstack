@@ -151,6 +151,7 @@ window.PLAN = (() => {
     async cikis() {
       await gonder();
       if (bekleyen.size) return false; // gönderilmemiş değişiklik varken çıkılırsa kaybolur
+      await window.telefonTemizle?.().catch(() => {});
       await db.auth.signOut({ scope: 'local' });
       localStorage.removeItem('plan-bulut-' + uid);
       localStorage.removeItem('plan-bekleyen-' + uid);

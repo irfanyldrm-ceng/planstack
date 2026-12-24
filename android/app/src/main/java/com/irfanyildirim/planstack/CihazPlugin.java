@@ -1,5 +1,6 @@
 package com.irfanyildirim.planstack;
 
+import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -23,6 +24,29 @@ public class CihazPlugin extends Plugin {
         JSObject r = new JSObject();
         r.put("marka", Build.MANUFACTURER.toLowerCase(java.util.Locale.ROOT));
         r.put("pilSerbest", pil.isIgnoringBatteryOptimizations(getContext().getPackageName()));
+        r.put("widget", PlanWidget.var(getContext()));
+        call.resolve(r);
+    }
+
+    /** Widget'ın verisi: renkler, gün gün işler ve sınavlar. */
+    @PluginMethod
+    public void widget(PluginCall call) {
+        PlanWidget.kaydet(getContext().getApplicationContext(), call.getData().toString());
+        call.resolve();
+    }
+
+    /** Telefonun "ana ekrana ekle" penceresini açar; ana ekran desteklemiyorsa oldu=false döner. */
+    @PluginMethod
+    public void widgetEkle(PluginCall call) {
+        AppWidgetManager y = AppWidgetManager.getInstance(getContext());
+        JSObject r = new JSObject();
+        boolean oldu = false;
+        try {
+            oldu = y.isRequestPinAppWidgetSupported() && y.requestPinAppWidget(new ComponentName(getContext(), PlanWidget.class), null, null);
+        } catch (RuntimeException e) {
+            // ana ekran uygulaması izin vermedi: elle eklenir
+        }
+        r.put("oldu", oldu);
         call.resolve(r);
     }
 

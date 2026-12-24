@@ -33,6 +33,9 @@ android {
             }
         }
     }
+    testOptions {
+        unitTests.includeAndroidResources = true
+    }
     lint {
         checkReleaseBuilds = false
     }
@@ -54,6 +57,7 @@ dependencies {
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
+    testImplementation "org.robolectric:robolectric:4.16"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
 }

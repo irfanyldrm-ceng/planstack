@@ -41,12 +41,11 @@ final class SabitBildirim {
     static void goster(Context c) {
         NotificationManager yonetici = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         SharedPreferences k = kayit(c);
+        geceAlarmi(c);
         if (!k.getBoolean("acik", false)) {
             yonetici.cancel(NO);
-            geceAlarmi(c, false);
             return;
         }
-        geceAlarmi(c, true);
 
         String bugun = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
         JSONObject gun = null;
@@ -96,7 +95,8 @@ final class SabitBildirim {
         return new Intent(c, SabitAlici.class).setAction(eylem);
     }
 
-    private static void geceAlarmi(Context c, boolean kur) {
+    /** Sabit bildirim ya da widget kullanılıyorsa gece yarısı yeni güne geçişi kurar, ikisi de yoksa kaldırır. */
+    static void geceAlarmi(Context c) {
         AlarmManager alarm = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         PendingIntent is = PendingIntent.getBroadcast(
             c,
@@ -104,7 +104,7 @@ final class SabitBildirim {
             alici(c, YENI_GUN),
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
-        if (!kur) {
+        if (!kayit(c).getBoolean("acik", false) && !PlanWidget.var(c)) {
             alarm.cancel(is);
             return;
         }

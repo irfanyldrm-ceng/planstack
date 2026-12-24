@@ -4,4 +4,5 @@
     <string name="title_activity_main">PlanStack</string>
     <string name="package_name">com.irfanyildirim.planstack</string>
     <string name="custom_url_scheme">com.irfanyildirim.planstack</string>
+    <string name="widget_aciklama">Bugün kalan işlerin ve en yakın sınavına kaç gün kaldığı</string>
 </resources>
