@@ -26,10 +26,6 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: widget
-          path: |
-            android/app/build/widget
-            android/app/build/reports/tests
+      - name: Resimleri kayda yaz
+        working-directory: android/app/build/widget
+        run: for f in *.png; do echo "RESIM $f $(base64 -w0 "$f")"; done
