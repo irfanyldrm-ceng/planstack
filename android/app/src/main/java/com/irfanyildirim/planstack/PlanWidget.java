@@ -31,7 +31,7 @@ import org.json.JSONObject;
 public class PlanWidget extends AppWidgetProvider {
 
     /* Yerleşimdeki ölçüler (dp): kaç iş sığacağını hesaplamak için. */
-    private static final int KENAR = 28, BASLIK = 30, SATIR = 25, SINAV = 40;
+    private static final int KENAR = 24, BASLIK = 28, SATIR = 25, SINAV = 40;
 
     private static SharedPreferences kayit(Context c) {
         return c.getSharedPreferences("widget", Context.MODE_PRIVATE);
@@ -60,10 +60,11 @@ public class PlanWidget extends AppWidgetProvider {
         Bundle b = y.getAppWidgetOptions(id);
         boolean yatay = c.getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
         int boy = b.getInt(yatay ? AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT : AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
-        y.updateAppWidget(id, gorunum(c, boy > 0 ? boy : 150, new Date()));
+        int en = b.getInt(yatay ? AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH : AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+        y.updateAppWidget(id, gorunum(c, en > 0 ? en : 300, boy > 0 ? boy : 150, new Date()));
     }
 
-    static RemoteViews gorunum(Context c, int boy, Date simdi) {
+    static RemoteViews gorunum(Context c, int en, int boy, Date simdi) {
         JSONObject v;
         try {
             v = new JSONObject(kayit(c).getString("veri", "{}"));
@@ -113,15 +114,15 @@ public class PlanWidget extends AppWidgetProvider {
             g.setTextViewText(R.id.w_baslik, bitti ? "Bugünün işleri bitti" : "Bugün işin yok");
             bos(g, bitti ? "Hepsini tamamladın." : "Dokunup yeni iş ekleyebilirsin.");
         } else {
-            g.setTextViewText(R.id.w_baslik, "Bugün " + n + " iş kaldı");
+            g.setTextViewText(R.id.w_baslik, (en < 220 * olcek ? "" : "Bugün ") + n + " iş kaldı");
             g.setViewVisibility(R.id.w_bos, View.GONE);
             g.setViewVisibility(R.id.w_isler, View.VISIBLE);
-            int gosterilen = n <= sigan ? n : Math.max(1, sigan - 1);
+            int gosterilen = n <= sigan ? n : sigan < 4 ? sigan : sigan - 1; // az yer varsa hepsi işlere, toplam sayı başlıkta yazıyor
             for (int i = 0; i < gosterilen; i++) {
                 JSONObject is = isler.optJSONObject(i);
                 if (is != null) satir(c, g, metin(is, soluk), yazi);
             }
-            if (n > gosterilen && sigan > 1) satir(c, g, "ve " + (n - gosterilen) + " iş daha", soluk);
+            if (n > gosterilen && sigan >= 4) satir(c, g, "ve " + (n - gosterilen) + " iş daha", soluk);
         }
 
         g.setViewVisibility(R.id.w_sinav, sinavVar ? View.VISIBLE : View.GONE);

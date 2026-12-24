@@ -37,7 +37,7 @@ public class PlanWidgetTest {
         PlanWidget.kaydet(c, veri.replace('\'', '"'));
         Date d = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).parse(gun + " 12:00");
         FrameLayout kap = new FrameLayout(c);
-        View v = PlanWidget.gorunum(c, boy, d).apply(c, kap);
+        View v = PlanWidget.gorunum(c, en, boy, d).apply(c, kap);
         float y = c.getResources().getDisplayMetrics().density;
         int w = (int) (en * y), h = (int) (boy * y);
         v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
@@ -61,8 +61,9 @@ public class PlanWidgetTest {
         View v = ciz("1-normal", VERI, "2026-12-24", 340, 170);
         assertEquals("Bugün 5 iş kaldı", yazi(v, R.id.w_baslik));
         assertEquals("7 gün", yazi(v, R.id.w_sinav_gun));
-        ciz("2-uzun", VERI, "2026-12-24", 340, 260);
-        ciz("3-kucuk", VERI, "2026-12-24", 160, 110);
+        ciz("2-uzun", VERI, "2026-12-24", 340, 195);
+        ciz("0-ornek", VERI.replace("{'saat':'','ad':'Dördüncü iş','ders':''},{'saat':'','ad':'Beşinci iş','ders':''}", "").replace("'ders':''},]", "'ders':''}]"), "2026-12-24", 340, 170);
+        assertEquals("5 iş kaldı", yazi(ciz("3-kucuk", VERI, "2026-12-24", 160, 110), R.id.w_baslik));
         ciz("4-pembe", VERI.replace("#1f4fd8", "#ff9cc2").replace("#ffffff", "#3b0f27").replace("#3a67e6", "#ffb1cf"), "2026-12-24", 340, 170);
     }
 

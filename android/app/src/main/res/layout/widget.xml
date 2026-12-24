@@ -18,13 +18,13 @@
         android:layout_height="match_parent"
         android:orientation="vertical"
         android:paddingHorizontal="18dp"
-        android:paddingVertical="14dp">
+        android:paddingVertical="12dp">
 
         <TextView
             android:id="@+id/w_baslik"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:minHeight="30dp"
+            android:minHeight="28dp"
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
             android:includeFontPadding="false"
