@@ -35,3 +35,31 @@ grant select, insert, update, delete on public.items to authenticated;
 
 -- Telefonda yapılan değişiklik sitede hemen görünsün
 alter publication supabase_realtime add table public.items;
+
+-- PDF'ler: herkese kapalı alan, dosya başına en çok 50 MB, kişi başına yaklaşık 500 MB. Dosya yolu: <kullanıcı>/<konu>.pdf
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('pdf', 'pdf', false, 52428800, array['application/pdf']);
+
+create schema if not exists private;
+revoke all on schema private from public, anon;
+grant usage on schema private to authenticated;
+
+create function private.pdf_yeri_var() returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select coalesce(sum((o.metadata ->> 'size')::bigint), 0) < 524288000
+  from storage.objects o
+  where o.bucket_id = 'pdf' and (storage.foldername(o.name))[1] = (select auth.uid())::text
+$$;
+revoke execute on function private.pdf_yeri_var() from public, anon;
+grant execute on function private.pdf_yeri_var() to authenticated;
+
+create policy "kendi pdflerimi gor" on storage.objects for select to authenticated
+  using (bucket_id = 'pdf' and (storage.foldername(name))[1] = (select auth.uid())::text and (select public.izinli()));
+create policy "kendi klasorume pdf yukle" on storage.objects for insert to authenticated
+  with check (bucket_id = 'pdf' and (storage.foldername(name))[1] = (select auth.uid())::text and (select public.izinli()) and (select private.pdf_yeri_var()));
+create policy "kendi pdfimi degistir" on storage.objects for update to authenticated
+  using (bucket_id = 'pdf' and (storage.foldername(name))[1] = (select auth.uid())::text and (select public.izinli()))
+  with check (bucket_id = 'pdf' and (storage.foldername(name))[1] = (select auth.uid())::text and (select public.izinli()));
+create policy "kendi pdfimi sil" on storage.objects for delete to authenticated
+  using (bucket_id = 'pdf' and (storage.foldername(name))[1] = (select auth.uid())::text and (select public.izinli()));

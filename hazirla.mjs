@@ -16,7 +16,7 @@ s = s.replace(/<title>.*?<\/title>/, '<title>PlanStack</title>\n<link rel="manif
 s = s.replace(/<link rel="stylesheet" href="https:\/\/fonts\.googleapis[^>]*>/, '');
 degistir('content="width=device-width,initial-scale=1"', 'content="width=device-width,initial-scale=1,viewport-fit=cover"');
 degistir("</style>\n<header class=\"head\"", oku('src/ek.css') + "</style>\n<header class=\"head\"");
-degistir('/*UYGULAMA*/', oku('src/uygulama.js'));
+degistir('/*UYGULAMA*/', oku('src/uygulama.js') + oku('src/pdf.js'));
 degistir("$(f)?.focus({preventScroll:true});stat()};", "$(f)?.focus({preventScroll:true});stat();veriDegisti()};");
 const i = s.lastIndexOf('<script>');
 s = s.slice(0, i) + ['capacitor', 'bildirim', 'telefon', 'tarayici', 'supabase', 'ayar', 'bulut'].map((x) => `<script src="${x}.js"></script>`).join('\n') + '\n' + s.slice(i);
@@ -33,6 +33,10 @@ for (const [a, b] of [
   [nm + '@supabase/supabase-js/dist/umd/supabase.js', 'supabase.js'],
   ['src/ayar.js', 'ayar.js'], ['src/bulut.js', 'bulut.js'],
   ['src/manifest.webmanifest', 'manifest.webmanifest'], ['src/ikon-192.png', 'ikon-192.png'], ['src/ikon-512.png', 'ikon-512.png'],
+  [nm + 'pdfjs-dist/LICENSE', 'pdfjs/LICENSE'],
+  ...['pdf.min.mjs', 'pdf.worker.min.mjs'].map((x) => [nm + 'pdfjs-dist/legacy/build/' + x, 'pdfjs/' + x]),
+  ...['jbig2.wasm', 'openjpeg.wasm', 'qcms_bg.wasm'].map((x) => [nm + 'pdfjs-dist/wasm/' + x, 'pdfjs/wasm/' + x]),
   ...['latin', 'latin-ext'].flatMap((k) => [400, 500, 700].map((w) => [`${nm}@fontsource/rubik/files/rubik-${k}-${w}-normal.woff2`, `yazi/rubik-${k}-${w}-normal.woff2`])),
 ]) cpSync(a, 'www/' + b);
+cpSync(nm + 'pdfjs-dist/standard_fonts', 'www/pdfjs/yazi', { recursive: true });
 console.log('www hazır');

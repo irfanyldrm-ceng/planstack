@@ -84,6 +84,7 @@ const kur = () => {
 };
 /* Çıkış yapılınca plan telefonun ana ekranında ve bildirimlerde kalmasın. */
 window.telefonTemizle = async () => {
+  await PDFLER.temizle().catch(() => {});
   if (!TEL) return;
   clearTimeout(kurZaman);
   await kuruluyor;
@@ -116,7 +117,13 @@ const altBolum = async () => {
       ? `<h2>Hesap</h2><p class="mut" style="overflow-wrap:anywhere">${esc(PLAN.hesap())}</p><div class="row"><button id="cikis">Çıkış yap</button></div>`
       : '<h2>Hesap</h2><p class="mut">Giriş yaparsan planın telefonunda ve sitede aynı olur.</p><div class="row"><button class="pri" id="gir">Google ile giriş yap</button></div>';
     if ($('gir')) $('gir').onclick = () => PLAN.girisYap();
-    else $('cikis').onclick = async () => { if (!(await PLAN.cikis())) toast('Önce internete bağlan, gönderilmemiş değişiklik var.'); };
+    else $('cikis').onclick = async () => {
+      const cik = async () => { if (!(await PLAN.cikis())) toast('Önce internete bağlan, gönderilmemiş değişiklik var.'); };
+      const { bekleyen, kalan } = await PDFLER.cikisHazirligi();
+      if (bekleyen) return toast('Önce internete bağlan, ' + bekleyen + ' PDF henüz yüklenmedi.');
+      if (kalan) return toast(kalan + ' PDF yalnızca bu cihazda duruyor, çıkarsan silinir.', 'Yine de çık', cik);
+      await cik();
+    };
   }
   if (!TEL) return;
   const izin = (await LN.checkPermissions()).display === 'granted', acik = bl.acik && izin, sabit = bl.sabit && izin;
@@ -173,6 +180,7 @@ const veriDegisti = async () => {
       if (bl.acik && (await LN.checkPermissions()).display.startsWith('prompt')) await LN.requestPermissions();
     }
     altBolum();
+    PDFLER.esitle();
   }
   degisti();
 };
@@ -181,6 +189,7 @@ if (TEL) {
   UYG.addListener('backButton', () => {
     if ($('giris')) return UYG.minimizeApp();
     if ($('dlg').open) return kapat();
+    if (PDFLER.acikMi()) return PDFLER.kapat();
     if (ui.v !== 'bugun') { ui.v = 'bugun'; render(); scrollTo(0, 0); return; }
     UYG.minimizeApp();
   });
