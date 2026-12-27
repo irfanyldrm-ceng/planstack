@@ -165,7 +165,7 @@ const altBolum = async () => {
 let basladi = false;
 const cubuk = () => {
   if (!TEL) return;
-  const koyuYazi = ['gunes', 'pembe', 'lavanta', 'gece'].includes(document.documentElement.dataset.t), gece = document.documentElement.dataset.t === 'gece';
+  const t = document.documentElement.dataset.t, koyuYazi = /^k\d/.test(t) || ['gunes', 'pembe', 'lavanta', 'gece'].includes(t), gece = t === 'gece';
   CAP.SystemBars.setStyle({ style: koyuYazi ? 'LIGHT' : 'DARK', bar: 'StatusBar' }).catch(() => {});
   CAP.SystemBars.setStyle({ style: gece ? 'DARK' : 'LIGHT', bar: 'NavigationBar' }).catch(() => {});
 };
