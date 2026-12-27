@@ -4,10 +4,12 @@ import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.ActivityNotFoundException;
 import android.net.Uri;
 import android.os.Build;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.util.Base64;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -17,6 +19,30 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 /** Bildirimleri engelleyebilen telefon ayarlarını okur ve ilgili ayar sayfasını açar. */
 @CapacitorPlugin(name = "Cihaz")
 public class CihazPlugin extends Plugin {
+
+    /** Ders dosyasının bir parçasını (base64) geçici klasöre yazar. */
+    @PluginMethod
+    public void dosyaParca(PluginCall call) {
+        try {
+            DersDosyasi.yaz(getContext(), call.getString("ad", "dosya"), Base64.decode(call.getString("veri", ""), Base64.DEFAULT), call.getBoolean("ilk", false));
+            call.resolve();
+        } catch (java.io.IOException | IllegalArgumentException e) {
+            call.reject("Dosya yazılamadı");
+        }
+    }
+
+    /** Yazılan dosyayı açabilen uygulamada açar; öyle bir uygulama yoksa oldu=false döner. */
+    @PluginMethod
+    public void dosyaAc(PluginCall call) {
+        JSObject r = new JSObject();
+        try {
+            getContext().startActivity(DersDosyasi.niyet(getContext(), call.getString("ad", "dosya"), call.getString("tur")));
+            r.put("oldu", true);
+        } catch (ActivityNotFoundException e) {
+            r.put("oldu", false);
+        }
+        call.resolve(r);
+    }
 
     @PluginMethod
     public void bilgi(PluginCall call) {

@@ -36,9 +36,9 @@ grant select, insert, update, delete on public.items to authenticated;
 -- Telefonda yapılan değişiklik sitede hemen görünsün
 alter publication supabase_realtime add table public.items;
 
--- PDF'ler: herkese kapalı alan, dosya başına en çok 50 MB, kişi başına yaklaşık 500 MB. Dosya yolu: <kullanıcı>/<konu>.pdf
+-- PDF'ler ve ders dosyaları: herkese kapalı alan, dosya başına en çok 50 MB, kişi başına yaklaşık 500 MB. Dosya yolu: <kullanıcı>/<kayıt>.<uzantı>
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('pdf', 'pdf', false, 52428800, array['application/pdf']);
+values ('pdf', 'pdf', false, 52428800, null);
 
 create schema if not exists private;
 revoke all on schema private from public, anon;

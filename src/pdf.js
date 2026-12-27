@@ -1,5 +1,6 @@
-/* PDF'ler: yükleme, adlandırma, saklama ve görüntüleme. hazirla.mjs bu dosyayı da index.html içine koyar.
-   Her PDF bir konu kaydıdır: {kind:'unit', name, pdf:{ad, boyut, sayfa, son}}. Dosyanın kendisi bu cihazda IndexedDB'de,
+/* PDF'ler ve ders dosyaları: yükleme, adlandırma, saklama ve görüntüleme. hazirla.mjs bu dosyayı da index.html içine koyar.
+   Her PDF bir konu kaydıdır: {kind:'unit', name, pdf:{ad, boyut, sayfa, son}}. Derse ya da projeye konan diğer dosyalar
+   {kind:'dosya', topicId, name, dosya:{ad, boyut, uz, tur}} kaydıdır; PDF ise pdf alanı da olur. Dosyanın kendisi bu cihazda IndexedDB'de,
    giriş yapılmışsa ayrıca Supabase'deki özel "pdf" alanında durur. */
 PDFLER = (() => {
   const SINIR = 50 * 1024 * 1024;
@@ -26,25 +27,27 @@ PDFLER = (() => {
   let sira = { y: [], s: {}, d: [] }, calisiyor = null;
   try { sira = { ...sira, ...JSON.parse(localStorage.getItem('plan-pdf-sira')) }; } catch {}
   const siraYaz = () => { try { localStorage.setItem('plan-pdf-sira', JSON.stringify(sira)); } catch {} };
+  const uzanti = (v) => v?.kind === 'dosya' ? v.dosya.uz : 'pdf';
   const cikar = (id) => { sira.y = sira.y.filter((x) => x !== id); siraYaz(); };
   const bulut = () => window.PLAN?.dosya, hazir = () => ready && !!bulut()?.hazir();
 
   const esitle = (hemen) => calisiyor ??= (async () => {
     try {
       if (!ready) return;
-      for (const [id, an] of Object.entries(sira.s)) {
+      for (const [id, k] of Object.entries(sira.s)) {
+        const [an, uz] = Array.isArray(k) ? k : [k, 'pdf'];
         if (!hemen && Date.now() - an < 60000) continue; // "Geri al" için bekle
-        if (!M.has(id)) { if (hazir()) await bulut().sil(id); await sil(id); cikar(id); }
+        if (!M.has(id)) { if (hazir()) await bulut().sil(id, uz); await sil(id); cikar(id); }
         delete sira.s[id];
         siraYaz();
       }
       if (!hazir()) return;
       for (const id of [...sira.y]) {
         const veri = M.has(id) && await oku(id);
-        if (veri) try { await bulut().yukle(id, veri); } catch (x) {
+        if (veri) try { await bulut().yukle(id, veri, uzanti(M.get(id)), M.get(id).dosya?.tur); } catch (x) {
           if (!/row-level|security|exceeded|quota|403|413/i.test(x?.message + ' ' + x?.statusCode)) throw x;
           sira.d = [...new Set([...sira.d, id])];
-          toast('Bulutta PDF alanın doldu. “' + M.get(id).name + '” yalnızca bu cihazda duruyor.');
+          toast('Bulutta dosya alanın doldu. “' + M.get(id).name + '” yalnızca bu cihazda duruyor.');
         }
         cikar(id);
         soft();
@@ -73,9 +76,9 @@ PDFLER = (() => {
   };
 
   /* ---- Yükleme ---- */
-  const dosyaSec = (cok) => new Promise((tamam) => {
+  const dosyaSec = (cok, her) => new Promise((tamam) => {
     const i = document.createElement('input');
-    i.type = 'file'; i.accept = 'application/pdf,.pdf'; i.multiple = cok; i.id = 'pdf-sec'; i.hidden = true;
+    i.type = 'file'; if (!her) i.accept = 'application/pdf,.pdf'; i.multiple = cok; i.id = 'pdf-sec'; i.hidden = true;
     i.onchange = () => { tamam([...i.files]); i.remove(); };
     i.oncancel = () => { tamam([]); i.remove(); };
     $('pdf-sec')?.remove();
@@ -120,6 +123,69 @@ PDFLER = (() => {
     ui.D.ilk = JSON.stringify(ui.D.x);
     dlg();
   };
+
+  /* ---- Ders dosyaları: sunum, rapor, kod, arşiv ---- */
+  const dosyaEkle = async (ustId) => {
+    const l = await dosyaSec(true, true), kayit = [], olmadi = [];
+    if (!l.length) return;
+    toast(l.length === 1 ? 'Dosya ekleniyor…' : l.length + ' dosya ekleniyor…');
+    for (const [i, d] of l.entries()) {
+      try {
+        if (d.size > SINIR) throw '50 MB sınırını aşıyor';
+        if (!d.size) throw 'dosya boş';
+        const id = uid(), uz = (/\.([a-z0-9]{1,8})$/i.exec(d.name)?.[1] || 'bin').toLowerCase(), veri = await d.arrayBuffer();
+        const v = { id, kind: 'dosya', topicId: ustId, name: d.name.replace(/\.[a-z0-9]{1,8}$/i, '').replace(/_+/g, ' ').trim().slice(0, 120) || 'Dosya', ord: Date.now() + i, dosya: { ad: d.name.slice(0, 200), boyut: d.size, uz, tur: (d.type || 'application/octet-stream').slice(0, 120) } };
+        if (uz === 'pdf') try { const b = await belgeAc(veri); v.pdf = { ad: v.dosya.ad, boyut: d.size, sayfa: b.numPages, son: 1 }; b.destroy?.(); } catch { /* uygulamada açılamayan PDF başka uygulamayla açılır */ }
+        await yaz(id, veri);
+        kayit.push([id, v]);
+      } catch (x) { olmadi.push(`${d.name}: ${typeof x === 'string' ? x : 'cihaza kaydedilemedi, yer kalmamış olabilir'}`); }
+    }
+    $('toast').hidden = true;
+    if (kayit.length) {
+      navigator.storage?.persist?.().catch(() => {});
+      sira.y.push(...kayit.map((x) => x[0])); siraYaz();
+      put(kayit);
+      esitle();
+    }
+    if (olmadi.length) toast('Eklenemedi. ' + olmadi.join('; '));
+  };
+  const getir = async (id) => {
+    let veri = await oku(id).catch(() => null);
+    if (veri) return veri;
+    if (!hazir()) throw 'Bu dosya bu cihazda yok. Yüklediğin hesapla giriş yaparsan açılır.';
+    toast('Dosya indiriliyor…');
+    try { veri = await bulut().indir(id, uzanti(M.get(id))); } catch (x) { throw navigator.onLine === false || /fetch|network/i.test(x?.message) ? 'Bu dosya henüz bu cihaza inmemiş. İnternete bağlanınca aç.' : 'Dosya bulutta bulunamadı. Yüklediğin cihazda PlanStack\'i internete bağlıyken aç.'; }
+    await yaz(id, veri).catch(() => {});
+    return veri;
+  };
+  /* Telefonda dosyayı açabilen uygulamaya verir, sitede indirir. */
+  const dosyaAc = async (id) => {
+    const v = M.get(id);
+    if (!v) return;
+    if (v.pdf) return goruntule(id);
+    try {
+      const veri = new Uint8Array(await getir(id)), ad = v.name.replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.' + v.dosya.uz;
+      if (TEL) {
+        const PARCA = 786432; // 3'ün katı: parçalar ayrı ayrı çözülebilir
+        for (let i = 0; i < veri.length; i += PARCA) {
+          const p = veri.subarray(i, i + PARCA);
+          let s = '';
+          for (let k = 0; k < p.length; k += 32768) s += String.fromCharCode(...p.subarray(k, k + 32768));
+          await CIHAZ.dosyaParca({ ad, veri: btoa(s), ilk: !i });
+        }
+        $('toast').hidden = true;
+        if (!(await CIHAZ.dosyaAc({ ad, tur: v.dosya.tur })).oldu) toast('Telefonunda bu dosyayı açacak uygulama yok.');
+      } else {
+        const a = document.createElement('a'), u = URL.createObjectURL(new Blob([veri], { type: 'application/octet-stream' }));
+        a.href = u; a.download = ad; a.click();
+        setTimeout(() => URL.revokeObjectURL(u), 60000);
+        toast(ad + ' indirildi.');
+      }
+    } catch (x) { toast(typeof x === 'string' ? x : 'Dosya açılamadı.'); }
+  };
+  const mb = (b) => b < 104858 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1048576).toLocaleString('tr-TR', { maximumFractionDigits: 1 }) + ' MB';
+  const bekler = (id) => sira.y.includes(id) && hazir() ? (navigator.onLine ? 'yükleniyor' : 'internet gelince yüklenecek') : sira.d.includes(id) ? 'yalnızca bu cihazda' : '';
+  const kutu = (p, l) => `${l.map((v) => `<div class="li"><button class="op" data-a="dac" data-id="${v.id}">${esc(v.name)}<span>${esc([v.dosya.uz.toUpperCase(), mb(v.dosya.boyut), bekler(v.id)].filter(Boolean).join(', '))}</span></button><button class="hap" data-a="eunit" data-id="${v.id}" aria-label="${esc(v.name)} dosyasını düzenle">Düzenle</button></div>`).join('') || '<p class="mut" style="padding:6px 0">Sunum, rapor, kod: bu derse ait her dosyayı burada sakla.</p>'}<button class="pyk" id="dy-${p.id}" data-a="dyukle" data-id="${p.id}">Dosya ekle</button>`;
 
   /* ---- Görüntüleyici ---- */
   let g = null; // açık belge: {id, belge, sayfa, olcek, kutular, izle}
@@ -185,7 +251,7 @@ PDFLER = (() => {
   };
 
   const kaldigim = () => { const u = g?.belge && M.get(g.id); if (u && u.pdf.son !== g.sayfa) upd(u.id, (x) => { x.pdf.son = g.sayfa; }); };
-  const bittiYaz = () => { const b = el('ok-t'), d = !!M.get(g.id)?.done; b.textContent = d ? 'Bitti ✓' : 'Bitirdim'; b.setAttribute('aria-pressed', d); };
+  const bittiYaz = () => { const b = el('ok-t'); b.hidden = M.get(g.id)?.kind === 'dosya'; const d = !!M.get(g.id)?.done; b.textContent = d ? 'Bitti ✓' : 'Bitirdim'; b.setAttribute('aria-pressed', d); };
   const kapa = () => {
     if (!g) return;
     kaldigim();
@@ -232,7 +298,7 @@ PDFLER = (() => {
       if (!veri) {
         if (!hazir()) return de('Bu PDF bu cihazda yok. Yüklediğin hesapla giriş yaparsan açılır.');
         de('PDF indiriliyor…');
-        veri = await bulut().indir(id);
+        veri = await bulut().indir(id, 'pdf');
         await yaz(id, veri).catch(() => {}); // yer yoksa bir dahaki sefere yeniden iner
       }
     } catch (x) { return de(navigator.onLine === false || /fetch|network/i.test(x?.message) ? 'Bu PDF henüz bu cihaza inmemiş. İnternete bağlanınca aç.' : 'PDF bulutta bulunamadı. Yüklediğin cihazda PlanStack\'i internete bağlıyken aç, yükleme tamamlansın.'); }
@@ -270,6 +336,8 @@ PDFLER = (() => {
   Object.assign(A, {
     pac(b) { goruntule(b.dataset.id); },
     psec(b) { const l = uOf(M.get(b.dataset.id)).filter((u) => u.pdf); l.length > 1 ? open({ kind: 'pdfsec', l: l.map((u) => u.id) }) : goruntule(l[0]?.id); },
+    dac(b) { dosyaAc(b.dataset.id); },
+    dyukle(b) { dosyaEkle(b.dataset.id); },
     pyukle(b) { ekle(b.dataset.id); },
     ptaslak() { const D = ui.D, p = top(D.x); if (p) ekle(p.id, D); },
     poneri(b) { const p = ui.D.x.l[b.dataset.i]; p.name = p.oneri; dlg(); $('pa-' + b.dataset.i)?.focus({ preventScroll: true }); },
@@ -290,9 +358,9 @@ PDFLER = (() => {
   });
 
   return {
-    acikMi: () => !!g, kapat: kapatOkuyucu, esitle,
-    bilgi: (u) => [`${u.pdf.sayfa} sayfa PDF`, u.pdf.son > 1 && !u.done ? u.pdf.son + '. sayfada kaldın' : '', sira.y.includes(u.id) && hazir() ? (navigator.onLine ? 'yükleniyor' : 'internet gelince yüklenecek') : sira.d.includes(u.id) ? 'yalnızca bu cihazda' : ''].filter(Boolean).join(', '),
-    silindi(id) { if (M.get(id)?.pdf) { sira.s[id] = Date.now(); siraYaz(); } },
+    kutu, acikMi: () => !!g, kapat: kapatOkuyucu, esitle,
+    bilgi: (u) => [`${u.pdf.sayfa} sayfa PDF`, u.pdf.son > 1 && !u.done ? u.pdf.son + '. sayfada kaldın' : '', bekler(u.id)].filter(Boolean).join(', '),
+    silindi(id) { const v = M.get(id); if (v?.pdf || v?.dosya) { sira.s[id] = [Date.now(), uzanti(v)]; siraYaz(); } },
     adKaydet(x) {
       const l = x.l.map((p) => ({ ...p, name: p.name.trim() }));
       if (l.some((p) => !p.name)) return $('err').textContent = 'Her PDF\'e bir ad yaz.';

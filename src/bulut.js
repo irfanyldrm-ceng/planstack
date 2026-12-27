@@ -146,12 +146,12 @@ window.PLAN = (() => {
       : bekleyen.size ? (navigator.onLine && son !== 'hata' ? 'Kaydediliyor…' : 'Telefona kaydedildi, internet gelince gönderilecek.')
       : 'Kaydedildi. Telefonda ve sitede aynı.',
     hesap: () => eposta,
-    /* PDF dosyaları: herkes yalnızca kendi klasörüne erişir (supabase.sql). */
+    /* PDF ve ders dosyaları: herkes yalnızca kendi klasörüne erişir (supabase.sql). */
     dosya: {
       hazir: () => !!uid,
-      async yukle(id, veri) { const { error } = await db.storage.from('pdf').upload(`${uid}/${id}.pdf`, new Blob([veri], { type: 'application/pdf' }), { contentType: 'application/pdf', upsert: true }); if (error) throw error; },
-      async indir(id) { const { data, error } = await db.storage.from('pdf').download(`${uid}/${id}.pdf`); if (error) throw error; return data.arrayBuffer(); },
-      async sil(id) { const { error } = await db.storage.from('pdf').remove([`${uid}/${id}.pdf`]); if (error) throw error; },
+      async yukle(id, veri, uz = 'pdf', tur = 'application/pdf') { const { error } = await db.storage.from('pdf').upload(`${uid}/${id}.${uz}`, new Blob([veri], { type: tur }), { contentType: tur, upsert: true }); if (error) throw error; },
+      async indir(id, uz = 'pdf') { const { data, error } = await db.storage.from('pdf').download(`${uid}/${id}.${uz}`); if (error) throw error; return data.arrayBuffer(); },
+      async sil(id, uz = 'pdf') { const { error } = await db.storage.from('pdf').remove([`${uid}/${id}.${uz}`]); if (error) throw error; },
     },
     girilebilir: () => !!db && !uid,
     girisYap() { localStorage.removeItem('plan-hesapsiz'); location.reload(); },

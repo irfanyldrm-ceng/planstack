@@ -121,8 +121,8 @@ const altBolum = async () => {
     else $('cikis').onclick = async () => {
       const cik = async () => { if (!(await PLAN.cikis())) toast('Önce internete bağlan, gönderilmemiş değişiklik var.'); };
       const { bekleyen, kalan } = await PDFLER.cikisHazirligi();
-      if (bekleyen) return toast('Önce internete bağlan, ' + bekleyen + ' PDF henüz yüklenmedi.');
-      if (kalan) return toast(kalan + ' PDF yalnızca bu cihazda duruyor, çıkarsan silinir.', 'Yine de çık', cik);
+      if (bekleyen) return toast('Önce internete bağlan, ' + bekleyen + ' dosya henüz yüklenmedi.');
+      if (kalan) return toast(kalan + ' dosya yalnızca bu cihazda duruyor, çıkarsan silinir.', 'Yine de çık', cik);
       await cik();
     };
   }
