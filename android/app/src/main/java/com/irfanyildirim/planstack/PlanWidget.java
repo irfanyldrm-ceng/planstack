@@ -71,8 +71,8 @@ public class PlanWidget extends AppWidgetProvider {
         } catch (JSONException e) {
             v = new JSONObject();
         }
-        int zemin = renk(v.optString("zemin"), 0xFF1F4FD8);
-        int yazi = renk(v.optString("yazi"), Color.WHITE);
+        int zemin = renk(v.optString("zemin"), Color.WHITE);
+        int yazi = renk(v.optString("yazi"), 0xFF1A1033);
         int soluk = (yazi & 0x00FFFFFF) | 0xC8000000;
         String bugun = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(simdi);
 
@@ -129,11 +129,12 @@ public class PlanWidget extends AppWidgetProvider {
         if (sinavVar) {
             int kalan = kacGun(bugun, sinav.optString("gun"));
             String saat = sinav.optString("saat");
-            g.setInt(R.id.w_sinav_zemin, "setColorFilter", renk(v.optString("kutu"), 0xFF3A67E6));
+            g.setInt(R.id.w_sinav_zemin, "setColorFilter", renk(v.optString("kutu"), 0xFFE3D6FF));
             g.setTextViewText(R.id.w_sinav_ad, sinav.optString("ad"));
             g.setTextViewText(R.id.w_sinav_gun, kalan == 0 ? (saat.isEmpty() ? "bugün" : "bugün " + saat) : kalan == 1 ? "yarın" : kalan + " gün");
-            g.setTextColor(R.id.w_sinav_ad, yazi);
-            g.setTextColor(R.id.w_sinav_gun, yazi);
+            int kutuYazi = renk(v.optString("kutuYazi"), yazi);
+            g.setTextColor(R.id.w_sinav_ad, kutuYazi);
+            g.setTextColor(R.id.w_sinav_gun, kutuYazi);
         }
         return g;
     }

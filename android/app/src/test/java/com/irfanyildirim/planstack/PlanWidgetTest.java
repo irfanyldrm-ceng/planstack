@@ -27,7 +27,7 @@ import org.robolectric.annotation.GraphicsMode;
 public class PlanWidgetTest {
 
     static final String VERI =
-        "{'son':'2027-01-22','zemin':'#1f4fd8','yazi':'#ffffff','kutu':'#3a67e6','gunler':{" +
+        "{'son':'2027-01-22','zemin':'#ffffff','yazi':'#1a1033','kutu':'#ffc8b5','kutuYazi':'#1a1033','gunler':{" +
         "'2026-12-24':{'biten':1,'isler':[{'saat':'19:00','ad':'Greedy algoritmalar','ders':'Algoritmalara Giriş'},{'saat':'21:00','ad':'Rapor yaz','ders':'KNIME'},{'saat':'','ad':'Kütüphane kitabını geri ver','ders':''},{'saat':'','ad':'Dördüncü iş','ders':''},{'saat':'','ad':'Beşinci iş','ders':''}]}," +
         "'2026-12-25':{'biten':2,'isler':[]}}," +
         "'sinavlar':[{'gun':'2026-12-31','saat':'10:00','ad':'Algoritmalara Giriş: Final sınavı'}]}";
@@ -64,7 +64,7 @@ public class PlanWidgetTest {
         ciz("2-uzun", VERI, "2026-12-24", 340, 195);
         ciz("0-ornek", VERI.replace("{'saat':'','ad':'Dördüncü iş','ders':''},{'saat':'','ad':'Beşinci iş','ders':''}", "").replace("'ders':''},]", "'ders':''}]"), "2026-12-24", 340, 170);
         assertEquals("5 iş kaldı", yazi(ciz("3-kucuk", VERI, "2026-12-24", 160, 110), R.id.w_baslik));
-        ciz("4-pembe", VERI.replace("#1f4fd8", "#ff9cc2").replace("#ffffff", "#3b0f27").replace("#3a67e6", "#ffb1cf"), "2026-12-24", 340, 170);
+        ciz("4-koyu", VERI.replace("'yazi':'#1a1033'", "'yazi':'#fffffe'").replace("#ffffff", "#151126"), "2026-12-24", 340, 170);
     }
 
     @Test

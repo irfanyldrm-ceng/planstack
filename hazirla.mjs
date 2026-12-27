@@ -12,7 +12,7 @@ const ayar = oku('src/ayar.js');
 if (/['"]sb_secret_|service_role/.test(ayar)) throw new Error('ayar.js içinde gizli anahtar var! Yalnızca sb_publishable_ ile başlayan anahtarı kullan.');
 
 s = s.replace(/<meta name="claude:search"[^>]*>\n?/, '');
-s = s.replace(/<title>.*?<\/title>/, '<title>PlanStack</title>\n<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="ikon-192.png"><meta name="theme-color" content="#1f4fd8">');
+s = s.replace(/<title>.*?<\/title>/, '<title>PlanStack</title>\n<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="ikon-192.png"><meta name="theme-color" content="#ffffff">');
 s = s.replace(/<link rel="stylesheet" href="https:\/\/fonts\.googleapis[^>]*>/, '');
 degistir('content="width=device-width,initial-scale=1"', 'content="width=device-width,initial-scale=1,viewport-fit=cover"');
 degistir("</style>\n<header class=\"head\"", oku('src/ek.css') + "</style>\n<header class=\"head\"");
@@ -36,7 +36,7 @@ for (const [a, b] of [
   [nm + 'pdfjs-dist/LICENSE', 'pdfjs/LICENSE'],
   ...['pdf.min.mjs', 'pdf.worker.min.mjs'].map((x) => [nm + 'pdfjs-dist/legacy/build/' + x, 'pdfjs/' + x]),
   ...['jbig2.wasm', 'openjpeg.wasm', 'qcms_bg.wasm'].map((x) => [nm + 'pdfjs-dist/wasm/' + x, 'pdfjs/wasm/' + x]),
-  ...['latin', 'latin-ext'].flatMap((k) => [400, 500, 700].map((w) => [`${nm}@fontsource/rubik/files/rubik-${k}-${w}-normal.woff2`, `yazi/rubik-${k}-${w}-normal.woff2`])),
+  ...['latin', 'latin-ext'].flatMap((k) => [500, 600, 700, 800].map((w) => [`${nm}@fontsource/gabarito/files/gabarito-${k}-${w}-normal.woff2`, `yazi/gabarito-${k}-${w}-normal.woff2`])),
 ]) cpSync(a, 'www/' + b);
 cpSync(nm + 'pdfjs-dist/standard_fonts', 'www/pdfjs/yazi', { recursive: true });
 console.log('www hazır');

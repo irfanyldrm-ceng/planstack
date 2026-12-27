@@ -291,7 +291,7 @@ PDFLER = (() => {
 
   return {
     acikMi: () => !!g, kapat: kapatOkuyucu, esitle,
-    bilgi: (u) => [`${u.pdf.sayfa} sayfa PDF`, u.pdf.son > 1 && !u.done ? u.pdf.son + '. sayfada kaldın' : '', sira.y.includes(u.id) && hazir() ? (navigator.onLine ? 'yükleniyor' : 'internet gelince yüklenecek') : sira.d.includes(u.id) ? 'yalnızca bu cihazda' : ''].filter(Boolean).join(' · '),
+    bilgi: (u) => [`${u.pdf.sayfa} sayfa PDF`, u.pdf.son > 1 && !u.done ? u.pdf.son + '. sayfada kaldın' : '', sira.y.includes(u.id) && hazir() ? (navigator.onLine ? 'yükleniyor' : 'internet gelince yüklenecek') : sira.d.includes(u.id) ? 'yalnızca bu cihazda' : ''].filter(Boolean).join(', '),
     silindi(id) { if (M.get(id)?.pdf) { sira.s[id] = Date.now(); siraYaz(); } },
     adKaydet(x) {
       const l = x.l.map((p) => ({ ...p, name: p.name.trim() }));

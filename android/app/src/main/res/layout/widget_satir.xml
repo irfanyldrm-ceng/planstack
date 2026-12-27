@@ -8,5 +8,5 @@
     android:includeFontPadding="false"
     android:ellipsize="end"
     android:maxLines="1"
-    android:textColor="#FFFFFF"
+    android:textColor="#1A1033"
     android:textSize="15sp" />

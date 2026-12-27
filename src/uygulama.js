@@ -17,7 +17,7 @@ const bildirimPlani = (simdi = new Date()) => {
   for (let i = 0; i < 30; i++) {
     const d = add(today(), i);
     const isler = work(d).filter((o) => !o.done && !(o.t.type === 'Sınav' && o.t.due === d));
-    const son = tasks().filter((t) => !t.done && t.due), ad = (t) => (top(t) ? top(t).name + ' ' : '') + t.title;
+    const son = tasks().filter((t) => !t.done && t.due), ad = (t) => t.type === 'Sınav' ? sAd(t) : (top(t) ? top(t).name + ' ' : '') + t.title;
     if (isler.length) {
       ekle(an(d, bl.sabah), isler.length === 1 ? 'Bugün 1 iş var' : `Bugün ${isler.length} iş var`, say(isler.map((o) => (o.from ? o.from + ' ' : '') + o.t.title)));
       ekle(an(d, bl.aksam), isler.length === 1 ? 'Bugünden 1 iş kaldı' : `Bugünden ${isler.length} iş kaldı`, say(isler.map((o) => o.t.title)));
@@ -57,8 +57,9 @@ const widgetVeri = () => {
     ];
     if (w.length + s.length) gunler[d] = { isler, biten: w.length + s.length - isler.length };
   }
-  const sinavlari = sinavlar().filter((t) => !t.done && t.due >= today()).map((t) => ({ gun: t.due, saat: t.dueTime || '', ad: ders(t) ? ders(t) + ': ' + t.title : t.title }));
-  return { son, zemin: k('--he'), yazi: k('--on'), kutu: k('--r1'), gunler, sinavlar: sinavlari };
+  const sinavlari = sinavlar().filter((t) => !t.done && t.due >= today()).map((t) => ({ gun: t.due, saat: t.dueTime || '', ad: sAd(t) }));
+  const ilkSinav = sinavlar().find((t) => !t.done && t.due >= today()), acikRenk = (c) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * .55 + 255 * .45).toString(16).padStart(2, '0')).join('');
+  return { son, zemin: k('--he'), yazi: k('--on'), kutu: ilkSinav ? acikRenk(colr(ilkSinav)) : '#e3d6ff', kutuYazi: '#1a1033', gunler, sinavlar: sinavlari };
 };
 
 let kuruluyor = Promise.resolve(), sonImza = '', sonSabit = '', sonWidget = '', kurZaman = 0;
@@ -165,7 +166,7 @@ const altBolum = async () => {
 let basladi = false;
 const cubuk = () => {
   if (!TEL) return;
-  const koyuYazi = ['gunes', 'pembe', 'lavanta', 'gece'].includes(document.documentElement.dataset.t), gece = document.documentElement.dataset.t === 'gece';
+  const gece = document.documentElement.dataset.t === 'gece', koyuYazi = !gece;
   CAP.SystemBars.setStyle({ style: koyuYazi ? 'LIGHT' : 'DARK', bar: 'StatusBar' }).catch(() => {});
   CAP.SystemBars.setStyle({ style: gece ? 'DARK' : 'LIGHT', bar: 'NavigationBar' }).catch(() => {});
 };
