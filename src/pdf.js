@@ -116,7 +116,7 @@ PDFLER = (() => {
     if (!l.length) return toast(not);
     navigator.storage?.persist?.().catch(() => {});
     sira.y.push(...l.map((x) => x.id)); siraYaz();
-    put(kayit);
+    put([...kayit, ...(taslak ? sEkle(taslak.x, l.map((x) => x.id)) : [])]);
     esitle();
     if (taslak) taslak.x.unitIds = [...(taslak.x.unitIds || []), ...l.map((x) => x.id)];
     ui.D = { x: { kind: 'pdfad', l, not }, geri: taslak || null };
@@ -125,7 +125,7 @@ PDFLER = (() => {
   };
 
   /* ---- Ders dosyaları: sunum, rapor, kod, arşiv ---- */
-  const dosyaEkle = async (ustId) => {
+  const dosyaEkle = async (ustId, isId = '') => {
     const l = await dosyaSec(true, true), kayit = [], olmadi = [];
     if (!l.length) return;
     toast(l.length === 1 ? 'Dosya ekleniyor…' : l.length + ' dosya ekleniyor…');
@@ -134,7 +134,7 @@ PDFLER = (() => {
         if (d.size > SINIR) throw '50 MB sınırını aşıyor';
         if (!d.size) throw 'dosya boş';
         const id = uid(), uz = (/\.([a-z0-9]{1,8})$/i.exec(d.name)?.[1] || 'bin').toLowerCase(), veri = await d.arrayBuffer();
-        const v = { id, kind: 'dosya', topicId: ustId, name: d.name.replace(/\.[a-z0-9]{1,8}$/i, '').replace(/_+/g, ' ').trim().slice(0, 120) || 'Dosya', ord: Date.now() + i, dosya: { ad: d.name.slice(0, 200), boyut: d.size, uz, tur: (d.type || 'application/octet-stream').slice(0, 120) } };
+        const v = { id, kind: 'dosya', topicId: ustId, isId, name: d.name.replace(/\.[a-z0-9]{1,8}$/i, '').replace(/_+/g, ' ').trim().slice(0, 120) || 'Dosya', ord: Date.now() + i, dosya: { ad: d.name.slice(0, 200), boyut: d.size, uz, tur: (d.type || 'application/octet-stream').slice(0, 120) } };
         if (uz === 'pdf') try { const b = await belgeAc(veri); v.pdf = { ad: v.dosya.ad, boyut: d.size, sayfa: b.numPages, son: 1 }; b.destroy?.(); } catch { /* uygulamada açılamayan PDF başka uygulamayla açılır */ }
         await yaz(id, veri);
         kayit.push([id, v]);
@@ -185,7 +185,8 @@ PDFLER = (() => {
   };
   const mb = (b) => b < 104858 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1048576).toLocaleString('tr-TR', { maximumFractionDigits: 1 }) + ' MB';
   const bekler = (id) => sira.y.includes(id) && hazir() ? (navigator.onLine ? 'yükleniyor' : 'internet gelince yüklenecek') : sira.d.includes(id) ? 'yalnızca bu cihazda' : '';
-  const kutu = (p, l) => `${l.map((v) => `<div class="li"><button class="op" data-a="dac" data-id="${v.id}">${esc(v.name)}<span>${esc([v.dosya.uz.toUpperCase(), mb(v.dosya.boyut), bekler(v.id)].filter(Boolean).join(', '))}</span></button><button class="hap" data-a="eunit" data-id="${v.id}" aria-label="${esc(v.name)} dosyasını düzenle">Düzenle</button></div>`).join('') || '<p class="mut" style="padding:6px 0">Sunum, rapor, kod: bu derse ait her dosyayı burada sakla.</p>'}<button class="pyk" id="dy-${p.id}" data-a="dyukle" data-id="${p.id}">Dosya ekle</button>`;
+  const liste = (l, isli) => l.map((v) => `<div class="li"><button type="button" class="op" data-a="dac" data-id="${v.id}">${esc(v.name)}<span>${esc([isli && M.get(v.isId)?.title, v.dosya.uz.toUpperCase(), mb(v.dosya.boyut), bekler(v.id)].filter(Boolean).join(', '))}</span></button><button type="button" class="hap" data-a="eunit" data-id="${v.id}" aria-label="${esc(v.name)} dosyasını düzenle">Düzenle</button></div>`).join('');
+  const kutu = (p, l) => `${liste(l, true) || '<p class="mut" style="padding:6px 0">Sunum, rapor, kod: bu derse ait her dosyayı burada sakla.</p>'}<button class="pyk" id="dy-${p.id}" data-a="dyukle" data-id="${p.id}">Dosya ekle</button>`;
 
   /* ---- Görüntüleyici ---- */
   let g = null; // açık belge: {id, belge, sayfa, olcek, kutular, izle}
@@ -251,7 +252,8 @@ PDFLER = (() => {
   };
 
   const kaldigim = () => { const u = g?.belge && M.get(g.id); if (u && u.pdf.son !== g.sayfa) upd(u.id, (x) => { x.pdf.son = g.sayfa; }); };
-  const bittiYaz = () => { const b = el('ok-t'); b.hidden = M.get(g.id)?.kind === 'dosya'; const d = !!M.get(g.id)?.done; b.textContent = d ? 'Bitti ✓' : 'Bitirdim'; b.setAttribute('aria-pressed', d); };
+  const sinavim = () => { const e = M.get(g.sid); return e && (e.unitIds || []).includes(g.id) ? e : null; };
+  const bittiYaz = () => { const b = el('ok-t'); b.hidden = M.get(g.id)?.kind === 'dosya'; const d = kBit(M.get(g.id) || {}, sinavim()); b.textContent = d ? 'Bitti ✓' : 'Bitirdim'; b.setAttribute('aria-pressed', d); };
   const kapa = () => {
     if (!g) return;
     kaldigim();
@@ -272,7 +274,7 @@ PDFLER = (() => {
     if (e.key === 'ArrowRight') git_(simdiki() + 1); else if (e.key === 'ArrowLeft') git_(simdiki() - 1); else if (e.key === '+') olcekle(g.olcek * 1.3); else if (e.key === '-') olcekle(g.olcek / 1.3);
   });
 
-  const goruntule = async (id) => {
+  const goruntule = async (id, sid) => { // sid: hangi sınava çalışırken açıldı
     const u = M.get(id);
     if (!u?.pdf) return;
     kapa();
@@ -285,12 +287,12 @@ PDFLER = (() => {
     document.body.append(kok);
     for (const e of disi()) e.inert = true;
     document.documentElement.style.overflow = 'hidden';
-    const o = g = { id, kok, olcek: 1, sayfa: u.pdf.son || 1, kutular: [], gecmis: !TEL };
+    const o = g = { id, sid, kok, olcek: 1, sayfa: u.pdf.son || 1, kutular: [], gecmis: !TEL };
     if (o.gecmis) history.pushState({ pdf: 1 }, '');
     el('ok-x').onclick = kapatOkuyucu;
     el('ok-x').focus();
     bittiYaz();
-    el('ok-t').onclick = () => { upd(id, (x) => { x.done = !x.done; }); bittiYaz(); };
+    el('ok-t').onclick = () => { const e = sinavim(); konu([id], e, !kBit(M.get(id), e)); bittiYaz(); };
     let veri = null;
     const de = (m) => { if (g === o) el('ok-m').textContent = m; };
     try {
@@ -331,11 +333,11 @@ PDFLER = (() => {
 
   /* ---- Pencereler ve düğmeler ---- */
   F.pdfad = (D) => `<h2>${D.x.l.length > 1 ? 'PDF adları' : 'PDF adı'}</h2><p class="mut">Konu başlığını yaz, planında bu adla görünsün.</p>${D.x.not ? `<p class="red" style="overflow-wrap:anywhere">${esc(D.x.not)}</p>` : ''}${D.x.l.map((p, i) => `<div style="display:grid;gap:8px"><label>${esc(M.get(p.id)?.pdf?.ad || 'PDF')}<input id="pa-${i}" data-f="l.${i}.name" maxlength="120" value="${esc(p.name)}"></label>${p.oneri && p.oneri !== p.name ? `<div><button type="button" id="po-${i}" data-a="poneri" data-i="${i}" style="text-align:left;overflow-wrap:anywhere">Bunu kullan: ${esc(p.oneri)}</button></div>` : ''}</div>`).join('')}<p class="red" id="err" role="alert"></p><div class="row"><button class="pri">Kaydet</button><button type="button" data-a="pbirak">Böyle kalsın</button></div>`;
-  F.pdfsec = (D) => `<h2>Hangi PDF?</h2><div class="ch">${D.x.l.map((id) => M.get(id)).filter(Boolean).map((u) => `<button type="button" data-a="pac" data-id="${u.id}"><span>${esc(u.name)}</span><small>${u.done ? 'bitti' : u.pdf.sayfa + ' sayfa'}</small></button>`).join('')}</div><div class="row"><button type="button" data-a="close">Vazgeç</button></div>`;
+  F.pdfsec = (D) => `<h2>Hangi PDF?</h2><div class="ch">${D.x.l.map((id) => M.get(id)).filter(Boolean).map((u) => `<button type="button" data-a="pac" data-id="${u.id}"><span>${esc(u.name)}</span><small>${kBit(u, M.get(D.x.s)) ? 'bitti' : u.pdf.sayfa + ' sayfa'}</small></button>`).join('')}</div><div class="row"><button type="button" data-a="close">Vazgeç</button></div>`;
   const don = () => { const x = ui.D.geri; if (x) { ui.D = x; dlg(); } else { ui.D = null; $('dlg').close(); } };
   Object.assign(A, {
-    pac(b) { goruntule(b.dataset.id); },
-    psec(b) { const l = uOf(M.get(b.dataset.id)).filter((u) => u.pdf); l.length > 1 ? open({ kind: 'pdfsec', l: l.map((u) => u.id) }) : goruntule(l[0]?.id); },
+    pac(b) { goruntule(b.dataset.id, b.dataset.s || ui.D?.x.s); },
+    psec(b) { const t = M.get(b.dataset.id), s = sinavi(t)?.id, l = uOf(t).filter((u) => u.pdf); l.length > 1 ? open({ kind: 'pdfsec', s, l: l.map((u) => u.id) }) : goruntule(l[0]?.id, s); },
     dac(b) { dosyaAc(b.dataset.id); },
     dyukle(b) { dosyaEkle(b.dataset.id); },
     pyukle(b) { ekle(b.dataset.id); },
@@ -358,7 +360,8 @@ PDFLER = (() => {
   });
 
   return {
-    kutu, acikMi: () => !!g, kapat: kapatOkuyucu, esitle,
+    isEkle: async (id) => { await dosyaEkle(top(M.get(id))?.id || '', id); if (ui.D?.x.id === id) dlg(); },
+    kutu, liste, acikMi: () => !!g, kapat: kapatOkuyucu, esitle,
     bilgi: (u) => [`${u.pdf.sayfa} sayfa PDF`, u.pdf.son > 1 && !u.done ? u.pdf.son + '. sayfada kaldın' : '', bekler(u.id)].filter(Boolean).join(', '),
     silindi(id) { const v = M.get(id); if (v?.pdf || v?.dosya) { sira.s[id] = [Date.now(), uzanti(v)]; siraYaz(); } },
     adKaydet(x) {

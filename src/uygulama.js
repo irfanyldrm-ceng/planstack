@@ -19,8 +19,8 @@ const bildirimPlani = (simdi = new Date()) => {
     const isler = work(d).filter((o) => !o.done && !(o.t.type === 'Sınav' && o.t.due === d));
     const son = tasks().filter((t) => !t.done && t.due), ad = (t) => t.type === 'Sınav' ? sAd(t) : (top(t) ? top(t).name + ' ' : '') + t.title;
     if (isler.length) {
-      ekle(an(d, bl.sabah), isler.length === 1 ? 'Bugün 1 iş var' : `Bugün ${isler.length} iş var`, say(isler.map((o) => (o.from ? o.from + ' ' : '') + o.t.title)));
-      ekle(an(d, bl.aksam), isler.length === 1 ? 'Bugünden 1 iş kaldı' : `Bugünden ${isler.length} iş kaldı`, say(isler.map((o) => o.t.title)));
+      ekle(an(d, bl.sabah), isler.length === 1 ? 'Bugün 1 iş var' : `Bugün ${isler.length} iş var`, say(isler.map((o) => (o.from ? o.from + ' ' : '') + adi(o.t))));
+      ekle(an(d, bl.aksam), isler.length === 1 ? 'Bugünden 1 iş kaldı' : `Bugünden ${isler.length} iş kaldı`, say(isler.map((o) => adi(o.t))));
     }
     for (const t of son) {
       const n = diff(d, t.due), sinav = t.type === 'Sınav';
@@ -30,7 +30,7 @@ const bildirimPlani = (simdi = new Date()) => {
       }
       if (!n && t.dueTime) ekle(new Date(an(d, t.dueTime) - 2 * 36e5), sinav ? `2 saat sonra sınav: ${ad(t)}` : `Teslime 2 saat: ${t.title}`, 'Saat ' + t.dueTime);
     }
-    for (const o of isler) if (o.from) ekle(new Date(an(d, o.from) - bl.once * 6e4), `${bl.once} dakika sonra: ${o.t.title}`, saat(o) + ' · ' + (path(o.t) || 'Bağımsız'));
+    for (const o of isler) if (o.from) ekle(new Date(an(d, o.from) - bl.once * 6e4), `${bl.once} dakika sonra: ${adi(o.t)}`, saat(o) + ', ' + (sub(o.t) || 'bağımsız'));
   }
   return r.sort((a, b) => a.at - b.at).slice(0, 200);
 };
@@ -40,7 +40,7 @@ const sabitListe = () => {
   const g = {};
   for (let i = 0; i < 30; i++) {
     const d = add(today(), i), w = work(d).filter((o) => !o.done && o.t.due !== d), s = dues(d).filter((t) => !t.done), n = w.length + s.length;
-    if (n) g[d] = { baslik: `Bugün ${n} iş kaldı`, isler: [...s.map((t) => (t.type === 'Sınav' ? 'Sınav: ' : 'Son gün: ') + t.title + (t.dueTime ? ', ' + t.dueTime : '')), ...w.map((o) => (o.from ? o.from + ' ' : '') + o.t.title)] };
+    if (n) g[d] = { baslik: `Bugün ${n} iş kaldı`, isler: [...s.map((t) => (t.type === 'Sınav' ? 'Sınav: ' + sAd(t) : 'Son gün: ' + t.title) + (t.dueTime ? ', ' + t.dueTime : '')), ...w.map((o) => (o.from ? o.from + ' ' : '') + adi(o.t))] };
   }
   return g;
 };
@@ -53,7 +53,7 @@ const widgetVeri = () => {
     const d = add(today(), i), w = work(d).filter((o) => o.t.due !== d), s = dues(d);
     const isler = [
       ...s.filter((t) => !t.done).map((t) => ({ saat: t.dueTime || '', ad: (t.type === 'Sınav' ? 'Sınav: ' : 'Son gün: ') + t.title, ders: ders(t) })),
-      ...w.filter((o) => !o.done).map((o) => ({ saat: o.from || '', ad: o.t.title, ders: ders(o.t) })),
+      ...w.filter((o) => !o.done).map((o) => ({ saat: o.from || '', ad: o.t.type === 'Sınav' ? 'Sınava çalışma' : o.t.title, ders: ders(o.t) })),
     ];
     if (w.length + s.length) gunler[d] = { isler, biten: w.length + s.length - isler.length };
   }
