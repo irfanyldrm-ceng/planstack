@@ -49,17 +49,18 @@ const sabitListe = () => {
 const widgetVeri = () => {
   const gunler = {}, r = getComputedStyle(document.documentElement), k = (x) => r.getPropertyValue(x).trim().replace(/^#(.)(.)(.)$/, '#$1$1$2$2$3$3');
   const son = add(today(), 29), ders = (t) => top(t)?.name || '';
+  // uygulamadaki kutuların açık tonu: ders renginin %55'i, kalanı beyaz
+  const acik = (c) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * .55 + 255 * .45).toString(16).padStart(2, '0')).join('');
   for (let i = 0; i < 30; i++) {
     const d = add(today(), i), w = work(d).filter((o) => o.t.due !== d), s = dues(d);
     const isler = [
-      ...s.filter((t) => !t.done).map((t) => ({ saat: t.dueTime || '', ad: (t.type === 'Sınav' ? 'Sınav: ' : 'Son gün: ') + t.title, ders: ders(t) })),
-      ...w.filter((o) => !o.done).map((o) => ({ saat: o.from || '', ad: o.t.type === 'Sınav' ? 'Sınava çalışma' : o.t.title, ders: ders(o.t) })),
+      ...s.filter((t) => !t.done).map((t) => ({ saat: t.dueTime || '', ad: t.type === 'Sınav' ? sAd(t) : 'Son gün: ' + t.title, ders: t.type === 'Sınav' ? 'Sınav' : ders(t), renk: acik(colr(t)) })),
+      ...w.filter((o) => !o.done).map((o) => ({ saat: o.from || '', ad: o.t.type === 'Sınav' ? 'Sınava çalışma' : o.t.title, ders: ders(o.t), renk: acik(colr(o.t)) })),
     ];
     if (w.length + s.length) gunler[d] = { isler, biten: w.length + s.length - isler.length };
   }
-  const sinavlari = sinavlar().filter((t) => !t.done && t.due >= today()).map((t) => ({ gun: t.due, saat: t.dueTime || '', ad: sAd(t) }));
-  const ilkSinav = sinavlar().find((t) => !t.done && t.due >= today()), acikRenk = (c) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * .55 + 255 * .45).toString(16).padStart(2, '0')).join('');
-  return { son, zemin: k('--he'), yazi: k('--on'), kutu: ilkSinav ? acikRenk(colr(ilkSinav)) : '#e3d6ff', kutuYazi: '#1a1033', gunler, sinavlar: sinavlari };
+  const sinavlari = sinavlar().filter((t) => !t.done && t.due >= today()).map((t) => ({ gun: t.due, saat: t.dueTime || '', ad: sAd(t), renk: colr(t) }));
+  return { son, zemin: k('--he'), yazi: k('--on'), soluk: k('--mut'), gunler, sinavlar: sinavlari };
 };
 
 let kuruluyor = Promise.resolve(), sonImza = '', sonSabit = '', sonWidget = '', kurZaman = 0;

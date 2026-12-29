@@ -1,13 +1,13 @@
 package com.irfanyildirim.planstack;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.view.View;
 import android.widget.FrameLayout;
-import android.widget.TextView;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.text.SimpleDateFormat;
@@ -27,10 +27,11 @@ import org.robolectric.annotation.GraphicsMode;
 public class PlanWidgetTest {
 
     static final String VERI =
-        "{'son':'2027-01-22','zemin':'#ffffff','yazi':'#1a1033','kutu':'#ffc8b5','kutuYazi':'#1a1033','gunler':{" +
-        "'2026-12-24':{'biten':1,'isler':[{'saat':'19:00','ad':'Greedy algoritmalar','ders':'Algoritmalara Giriş'},{'saat':'21:00','ad':'Rapor yaz','ders':'KNIME'},{'saat':'','ad':'Kütüphane kitabını geri ver','ders':''},{'saat':'','ad':'Dördüncü iş','ders':''},{'saat':'','ad':'Beşinci iş','ders':''}]}," +
+        "{'son':'2027-01-22','zemin':'#ffffff','yazi':'#1a1033','soluk':'#6b6280','gunler':{" +
+        "'2026-12-24':{'biten':1,'isler':[{'saat':'19:00','ad':'Greedy algoritmalar','ders':'Algoritmalara Giriş','renk':'#ffc8b5'},{'saat':'21:00','ad':'Rapor yaz','ders':'KNIME','renk':'#ffe5a1'},{'saat':'','ad':'Kütüphane kitabını geri ver','ders':'','renk':'#dedaE8'},{'saat':'','ad':'Son gün: Vhdl projesi','ders':'Mikroişlemciler','renk':'#c1d5ff'},{'saat':'','ad':'Beşinci iş','ders':'','renk':'#b8e7cc'}]}," +
+        "'2026-12-23':{'biten':0,'isler':[{'saat':'19:00','ad':'Greedy algoritmalar','ders':'Algoritmalara Giriş','renk':'#ffc8b5'},{'saat':'21:00','ad':'Rapor yaz','ders':'KNIME','renk':'#ffe5a1'}]}," +
         "'2026-12-25':{'biten':2,'isler':[]}}," +
-        "'sinavlar':[{'gun':'2026-12-31','saat':'10:00','ad':'Algoritmalara Giriş: Final sınavı'}]}";
+        "'sinavlar':[{'gun':'2026-12-31','saat':'10:00','ad':'Algoritmalara Giriş finali','renk':'#ff9b78'}]}";
 
     private View ciz(String ad, String veri, String gun, int en, int boy) throws Exception {
         Application c = RuntimeEnvironment.getApplication();
@@ -53,34 +54,58 @@ public class PlanWidgetTest {
     }
 
     private String yazi(View v, int id) {
-        return ((TextView) v.findViewById(id)).getText().toString();
+        return String.valueOf(v.findViewById(id).getContentDescription());
+    }
+
+    private int isSayisi(View v) {
+        return ((android.view.ViewGroup) v.findViewById(R.id.w_isler)).getChildCount();
+    }
+
+    /** Hiçbir kutu widget'ın dışına taşmamalı. */
+    private void sigiyor(View v) {
+        android.view.ViewGroup g = v.findViewById(R.id.w_isler);
+        for (int i = 0; i < g.getChildCount(); i++) assertTrue("taşan satır " + i, g.getChildAt(i).getBottom() <= g.getHeight() + 6 * 3);
     }
 
     @Test
     public void bugun() throws Exception {
         View v = ciz("1-normal", VERI, "2026-12-24", 340, 170);
-        assertEquals("Bugün 5 iş kaldı", yazi(v, R.id.w_baslik));
+        assertEquals("Perşembe 24", yazi(v, R.id.w_baslik));
+        assertEquals("5 iş kaldı", yazi(v, R.id.w_sayi));
         assertEquals("7 gün", yazi(v, R.id.w_sinav_gun));
-        ciz("2-uzun", VERI, "2026-12-24", 340, 195);
-        ciz("0-ornek", VERI.replace("{'saat':'','ad':'Dördüncü iş','ders':''},{'saat':'','ad':'Beşinci iş','ders':''}", "").replace("'ders':''},]", "'ders':''}]"), "2026-12-24", 340, 170);
-        assertEquals("5 iş kaldı", yazi(ciz("3-kucuk", VERI, "2026-12-24", 160, 110), R.id.w_baslik));
-        ciz("4-koyu", VERI.replace("'yazi':'#1a1033'", "'yazi':'#fffffe'").replace("#ffffff", "#151126"), "2026-12-24", 340, 170);
+        sigiyor(v);
+        v = ciz("0-ornek", VERI, "2026-12-23", 340, 170);
+        assertEquals(2, isSayisi(v));
+        sigiyor(v);
+        v = ciz("2-uzun", VERI, "2026-12-24", 340, 290);
+        assertEquals(5, isSayisi(v));
+        sigiyor(v);
+        sigiyor(ciz("3-kucuk", VERI, "2026-12-24", 160, 110));
+        sigiyor(ciz("3b-kare", VERI, "2026-12-24", 160, 190));
+        sigiyor(ciz("3c-genis", VERI, "2026-12-24", 400, 110));
+        sigiyor(ciz("4-koyu", VERI.replace("'yazi':'#1a1033','soluk':'#6b6280'", "'yazi':'#ffffff','soluk':'#b5accd'").replace("'zemin':'#ffffff'", "'zemin':'#151126'"), "2026-12-24", 340, 170));
     }
 
     @Test
     public void digerGunler() throws Exception {
-        assertEquals("Bugünün işleri bitti", yazi(ciz("5-bitti", VERI, "2026-12-25", 340, 170), R.id.w_baslik));
-        View v = ciz("6-yarin", VERI, "2026-12-30", 340, 170);
-        assertEquals("Bugün işin yok", yazi(v, R.id.w_baslik));
-        assertEquals("yarın", yazi(v, R.id.w_sinav_gun));
-        assertEquals("bugün 10:00", yazi(ciz("7-sinav", VERI, "2026-12-31", 340, 170), R.id.w_sinav_gun));
+        assertEquals("Bugünün işleri bitti.", yazi(ciz("5-bitti", VERI, "2026-12-25", 340, 170), R.id.w_bos));
+        assertEquals("Yarın", yazi(ciz("6-yarin", VERI, "2026-12-30", 340, 170), R.id.w_sinav_gun));
+        assertEquals("Bugün 10:00", yazi(ciz("7-sinav", VERI, "2026-12-31", 340, 170), R.id.w_sinav_gun));
+        View v = ciz("7b-sinavsiz", VERI.replace("'gun':'2026-12-31'", "'gun':'2026-11-01'"), "2026-12-24", 340, 170);
+        assertEquals(View.GONE, v.findViewById(R.id.w_sinav).getVisibility());
         assertEquals("PlanStack", yazi(ciz("8-eski", VERI, "2027-03-01", 340, 170), R.id.w_baslik));
         assertEquals("PlanStack", yazi(ciz("9-ilk", "{}", "2026-12-24", 340, 170), R.id.w_baslik));
+    }
+
+    /** Güncellemeden önce yazılmış veride işlerin rengi yok; widget yine de düzgün görünmeli. */
+    @Test
+    public void eskiVeri() throws Exception {
+        sigiyor(ciz("11-eskiveri", VERI.replaceAll(",'(renk|soluk)':'[^']*'", ""), "2026-12-24", 340, 170));
     }
 
     @Test
     @Config(fontScale = 1.3f)
     public void buyukYazi() throws Exception {
-        ciz("10-buyuk", VERI, "2026-12-24", 340, 170);
+        sigiyor(ciz("10-buyuk", VERI, "2026-12-24", 340, 170));
     }
 }
