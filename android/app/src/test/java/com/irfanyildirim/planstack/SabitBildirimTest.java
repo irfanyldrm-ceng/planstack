@@ -98,7 +98,7 @@ public class SabitBildirimTest {
         SabitBildirim.kaydet(c, true, "{}");
         assertNull("açılmamış servis durdurulmamalı", uyg().getNextStoppedService());
         SabitServis s = Robolectric.buildService(SabitServis.class, i).create().startCommand(0, 1).get();
-        assertNotNull(ser(s).getLastForegroundNotification());
+        assertTrue("önce ön plana geçip sonra kapanmalı", ser(s).isForegroundStopped());
         assertTrue(ser(s).isStoppedBySelf());
         assertFalse(SabitServis.calisiyor);
     }
