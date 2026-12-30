@@ -41,6 +41,11 @@
             </intent-filter>
         </receiver>
 
+        <!-- Günlük liste bildirimini panelin en üstünde tutar: Android en üstü yalnızca renkli ön plan hizmetlerine ayırıyor. -->
+        <service android:name=".SabitServis" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Kullanıcının açtığı, bugün kalan işleri gösteren kalıcı bildirim" />
+        </service>
+
         <receiver android:name=".PlanWidget" android:exported="false" android:label="Bugünün planı">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -63,6 +68,9 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Hatırlatmalar tam saatinde gelsin diye; ayrıca izin istemez. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />

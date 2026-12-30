@@ -16,7 +16,7 @@ const bildirimPlani = (simdi = new Date()) => {
   const r = [], ekle = (at, title, body) => { if (at > simdi) r.push({ at, title, body }); };
   for (let i = 0; i < 30; i++) {
     const d = add(today(), i);
-    const isler = work(d).filter((o) => !o.done && !(o.t.type === 'Sınav' && o.t.due === d));
+    const isler = sirali(d).filter((o) => !o.done && !(o.t.type === 'Sınav' && o.t.due === d));
     const son = tasks().filter((t) => !t.done && t.due), ad = (t) => t.type === 'Sınav' ? sAd(t) : (top(t) ? top(t).name + ' ' : '') + t.title;
     if (isler.length) {
       ekle(an(d, bl.sabah), isler.length === 1 ? 'Bugün 1 iş var' : `Bugün ${isler.length} iş var`, say(isler.map((o) => (o.from ? o.from + ' ' : '') + adi(o.t))));
@@ -39,7 +39,7 @@ const bildirimPlani = (simdi = new Date()) => {
 const sabitListe = () => {
   const g = {};
   for (let i = 0; i < 30; i++) {
-    const d = add(today(), i), w = work(d).filter((o) => !o.done && o.t.due !== d), s = dues(d).filter((t) => !t.done), n = w.length + s.length;
+    const d = add(today(), i), w = sirali(d).filter((o) => !o.done && o.t.due !== d), s = dues(d).filter((t) => !t.done), n = w.length + s.length;
     if (n) g[d] = { baslik: `Bugün ${n} iş kaldı`, isler: [...s.map((t) => (t.type === 'Sınav' ? 'Sınav: ' + sAd(t) : 'Son gün: ' + t.title) + (t.dueTime ? ', ' + t.dueTime : '')), ...w.map((o) => (o.from ? o.from + ' ' : '') + adi(o.t))] };
   }
   return g;
@@ -52,7 +52,7 @@ const widgetVeri = () => {
   // uygulamadaki kutuların açık tonu: ders renginin %55'i, kalanı beyaz
   const acik = (c) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * .55 + 255 * .45).toString(16).padStart(2, '0')).join('');
   for (let i = 0; i < 30; i++) {
-    const d = add(today(), i), w = work(d).filter((o) => o.t.due !== d), s = dues(d);
+    const d = add(today(), i), w = sirali(d).filter((o) => o.t.due !== d), s = dues(d);
     const isler = [
       ...s.filter((t) => !t.done).map((t) => ({ saat: t.dueTime || '', ad: t.type === 'Sınav' ? sAd(t) : 'Son gün: ' + t.title, ders: t.type === 'Sınav' ? 'Sınav' : ders(t), renk: acik(colr(t)) })),
       ...w.filter((o) => !o.done).map((o) => ({ saat: o.from || '', ad: o.t.type === 'Sınav' ? 'Sınava çalışma' : o.t.title, ders: ders(o.t), renk: acik(colr(o.t)) })),
@@ -133,7 +133,7 @@ const altBolum = async () => {
   widgetBolumu(widget);
   const sira = acik ? bildirimPlani()[0] : null, e = bolum('bildirim', 'tema');
   e.innerHTML = `<h2>Bildirimler</h2>
-    ${dugme('b-sabit', sabit, 'Günlük işler sabit dursun', 'Bugün kalan işlerin bildirim panelinde durur, silsen de geri gelir. Hepsi bitince kaybolur.')}
+    ${dugme('b-sabit', sabit, 'Günlük işler sabit dursun', 'Bugün kalan işlerin, koyduğun sırayla bildirim panelinin en üstünde durur. Silsen de geri gelir, hepsi bitince kaybolur.')}
     ${dugme('b-ac', acik, 'Hatırlatmalar', 'Sabah özeti, akşam kalanlar, teslim ve sınav uyarıları.')}
     ${acik ? `<p class="sm">${sira ? `Sıradaki: <b>${kis(iso(sira.at))} ${String(sira.at.getHours()).padStart(2, '0')}:${String(sira.at.getMinutes()).padStart(2, '0')}</b>, ${esc(sira.title)}` : 'Önünde kurulu hatırlatma yok. İşlerine gün ya da son tarih ekle.'}</p>
     <div class="f2" style="margin-top:14px;max-width:420px"><label>Sabah özeti<input type="time" id="b-sabah" value="${bl.sabah}"></label><label>Akşam hatırlatması<input type="time" id="b-aksam" value="${bl.aksam}"></label></div>` : ''}
